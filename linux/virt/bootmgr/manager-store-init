@@ -3,7 +3,7 @@
 # Boots stock by default and can kexec an experimental payload requested by a
 # file on the user-store partition. All policy is in /etc/bootmgr.conf.
 set -u
-export PATH=/bin:/sbin
+export PATH=/bin:/sbin:/usr/sbin
 
 /bin/busybox --install -s /bin
 mount -t devtmpfs devtmpfs /dev || exit 1

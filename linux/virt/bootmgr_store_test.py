@@ -71,7 +71,7 @@ if [ -e /etc/fail-target-load ]; then
         esac
     done
 fi
-exec /usr/sbin/kexec "$@"
+exec /usr/sbin/kexec.real "$@"
 """
 
 
@@ -132,13 +132,16 @@ def manager_initrd(directory, conf_text, fail_target_load):
     entries = base_entries()
     entries.append(f"file /init {INIT / 'manager-store-init'} 0755 0 0")
     for dest in ASSETS:
-        entries.append(f"file {dest} {CACHE / Path(dest).name} 0755 0 0")
+        # Keep the real binary off PATH so the shim must be resolved by name
+        # exactly as /usr/sbin/kexec is in the production initramfs.
+        real_dest = "/usr/sbin/kexec.real" if dest == "/usr/sbin/kexec" else dest
+        entries.append(f"file {real_dest} {CACHE / Path(dest).name} 0755 0 0")
     conf = directory / "bootmgr.conf"
     conf.write_text(conf_text)
     entries.append(f"file /etc/bootmgr.conf {conf} 0644 0 0")
     shim = directory / "kexec-shim"
     shim.write_text(SHIM_SCRIPT)
-    entries.append(f"file /sbin/kexec {shim} 0755 0 0")
+    entries.append(f"file /usr/sbin/kexec {shim} 0755 0 0")
     if fail_target_load:
         marker = directory / "fail-target-load"
         marker.write_bytes(b"")
