@@ -1,0 +1,22 @@
+{
+    "libstdc++6": {
+        "Filename": "pool/main/g/gcc-12/libstdc++6_12.2.0-14+deb12u1_arm64.deb",
+        "Size": "556608",
+        "SHA256": "26e138c677a985775331373828a6c286c551ff397cb735d00e2383cb273d1cb2"
+    },
+    "libgcc-s1": {
+        "Filename": "pool/main/g/gcc-12/libgcc-s1_12.2.0-14+deb12u1_arm64.deb",
+        "Size": "34816",
+        "SHA256": "576926b283613db80168ddf76380a3bd877602778cf0d226caa7bfbfa71eacf3"
+    },
+    "libc6": {
+        "Filename": "pool/main/g/glibc/libc6_2.36-9+deb12u14_arm64.deb",
+        "Size": "2324660",
+        "SHA256": "01f4330719fd4f65580e16ea5a0527f372fca750e8f588d26deaf09f2d3b1cf4"
+    },
+    "busybox-static": {
+        "Filename": "pool/main/b/busybox/busybox-static_1.35.0-4+deb12u1+b1_arm64.deb",
+        "Size": "822236",
+        "SHA256": "732c9135564fc71337e0e05fb4da4d11e6c28c1834bce3e405e575afef2a52f5"
+    }
+}

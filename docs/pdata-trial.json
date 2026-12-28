@@ -1,0 +1,273 @@
+{
+  "continuous": true,
+  "tcg_mode": "multi",
+  "simulation": "passed",
+  "synthetic": true,
+  "firmware": "5.20.3",
+  "reader_launched": false,
+  "hardware_ready": false,
+  "home_verified": false,
+  "temporary_boot": "unverified",
+  "recovery": "unverified",
+  "verified_backup_bytes": 0,
+  "user_area_bytes": 15758000128,
+  "disk_difference_bytes": 1,
+  "cases": {
+    "present": {
+      "frames": 0,
+      "initial": {
+        "now": 0,
+        "due": 0,
+        "expired": 0,
+        "trim_commands": 0,
+        "trim_bytes": 0
+      },
+      "model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "snapshot_samples": [
+        "unchanged",
+        "unchanged",
+        "unchanged"
+      ],
+      "boot": {
+        "mounted": {
+          "now": 7922479000,
+          "due": 35811255000,
+          "expired": 0,
+          "trim_commands": 0,
+          "trim_bytes": 0
+        },
+        "final": {
+          "now": 42980141000,
+          "due": 66454346000,
+          "expired": 0,
+          "trim_commands": 7,
+          "trim_bytes": 536875008
+        },
+        "reset_ns": 0,
+        "library_blocks_read": {
+          "libenvload": true,
+          "libnih": true,
+          "libdbus": true
+        },
+        "boot_areas": [
+          4194304,
+          4194304
+        ],
+        "worker_us": [
+          15315282,
+          15327864
+        ],
+        "varlocal_created": true,
+        "sys99": true,
+        "version_created": false,
+        "pdata_created": false,
+        "hardware_tree": {
+          "bytes": 86144,
+          "watchdog_route_matches": true,
+          "different_from_reader_tree": true,
+          "status_changes": 7,
+          "storage_binding": "mediatek,mt8518-mmc"
+        },
+        "early": {
+          "linux": "5.15.41-lab126",
+          "partitions": 10,
+          "init_started": true,
+          "dm0_mounted": true,
+          "loop_sectors": 23879631,
+          "user_store": "mounted",
+          "reservation_warning": true,
+          "waveform_warning": true,
+          "kernel_read_bytes": 10658807,
+          "stock_arm32_entry": true,
+          "p8_read_after_entry": true,
+          "p10_header_read": true,
+          "overlay_write_partitions": [
+            10
+          ]
+        },
+        "late": {
+          "5": {
+            "write": {
+              "requests": 55,
+              "total_bytes": 139264,
+              "unique_bytes": 106496
+            },
+            "discard": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            }
+          },
+          "9": {
+            "write": {
+              "requests": 8654,
+              "total_bytes": 44404736,
+              "unique_bytes": 40591360
+            },
+            "discard": {
+              "requests": 7,
+              "total_bytes": 536875008,
+              "unique_bytes": 536870912
+            }
+          },
+          "10": {
+            "write": {
+              "requests": 508,
+              "total_bytes": 6332416,
+              "unique_bytes": 6320128
+            },
+            "discard": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            }
+          }
+        },
+        "enabled_ns": 4809752000,
+        "reload_ns": [
+          4811255000,
+          20126495000,
+          35454346000
+        ]
+      },
+      "base_unchanged": true
+    },
+    "absent": {
+      "frames": 0,
+      "initial": {
+        "now": 0,
+        "due": 0,
+        "expired": 0,
+        "trim_commands": 0,
+        "trim_bytes": 0
+      },
+      "model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "snapshot_samples": [
+        "zero",
+        "zero",
+        "zero"
+      ],
+      "boot": {
+        "mounted": {
+          "now": 7523766000,
+          "due": 35586411000,
+          "expired": 0,
+          "trim_commands": 0,
+          "trim_bytes": 0
+        },
+        "final": {
+          "now": 42584243000,
+          "due": 66224452000,
+          "expired": 0,
+          "trim_commands": 18,
+          "trim_bytes": 1610616832
+        },
+        "reset_ns": 0,
+        "library_blocks_read": {
+          "libenvload": true,
+          "libnih": true,
+          "libdbus": true
+        },
+        "boot_areas": [
+          4194304,
+          4194304
+        ],
+        "worker_us": [
+          15320802,
+          15317240
+        ],
+        "varlocal_created": true,
+        "sys99": true,
+        "version_created": true,
+        "pdata_created": false,
+        "hardware_tree": {
+          "bytes": 86144,
+          "watchdog_route_matches": true,
+          "different_from_reader_tree": true,
+          "status_changes": 7,
+          "storage_binding": "mediatek,mt8518-mmc"
+        },
+        "early": {
+          "linux": "5.15.41-lab126",
+          "partitions": 10,
+          "init_started": true,
+          "dm0_mounted": true,
+          "loop_sectors": 23879631,
+          "user_store": "mounted",
+          "reservation_warning": true,
+          "waveform_warning": true,
+          "kernel_read_bytes": 10658807,
+          "stock_arm32_entry": true,
+          "p8_read_after_entry": true,
+          "p10_header_read": true,
+          "overlay_write_partitions": [
+            10
+          ]
+        },
+        "late": {
+          "5": {
+            "write": {
+              "requests": 61,
+              "total_bytes": 167936,
+              "unique_bytes": 126976
+            },
+            "discard": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            }
+          },
+          "9": {
+            "write": {
+              "requests": 9030,
+              "total_bytes": 45572096,
+              "unique_bytes": 40910848
+            },
+            "discard": {
+              "requests": 7,
+              "total_bytes": 536875008,
+              "unique_bytes": 536870912
+            }
+          },
+          "10": {
+            "write": {
+              "requests": 700,
+              "total_bytes": 9449472,
+              "unique_bytes": 9437184
+            },
+            "discard": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            }
+          },
+          "7": {
+            "write": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            },
+            "discard": {
+              "requests": 11,
+              "total_bytes": 1073741824,
+              "unique_bytes": 1073741824
+            }
+          }
+        },
+        "enabled_ns": 4585103000,
+        "reload_ns": [
+          4586411000,
+          19907182000,
+          35224452000
+        ]
+      },
+      "base_unchanged": true
+    }
+  }
+}

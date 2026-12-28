@@ -1,0 +1,44 @@
+/target/
+.pw7-partial-*/
+
+__pycache__/
+*.pyc
+.DS_Store
+
+/node_modules/
+/Zero-source.zip
+/Zero-pocket.html
+/page.pgm
+
+/panel/target/
+
+/.codex-mail/
+
+# Private reading checkpoints
+journal.nvm
+.journal-*
+frontlight.bin
+.frontlight-*
+
+# Local tools, device captures, staging kits and private session notes
+/agent-workspace/
+/.opencode/
+/opencode.json
+/PW7_ZERO_HANDOFF.md
+/PW7_ZERO_PROGRESS.md
+/.env
+/.env.*
+*.img
+*.dtb
+*.pem
+*.key
+*.run_emergency
+
+# External checkouts, downloads and locally built executables
+/linux-5.15.tar.gz
+/qemu/qemu-src/
+/qemu/qemu-system-*
+/qemu/delayed-input/qemu-system-*
+/qemu/delayed-input/inklab-epd-test
+*.elf
+*.o

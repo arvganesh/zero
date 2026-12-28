@@ -1,0 +1,902 @@
+{
+  "previous": "previous-kernel.source",
+  "current": "public-kernel.source",
+  "counts": {
+    "board": {
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "identical": 5
+    },
+    "other_tree": {
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "identical": 64
+    },
+    "config": {
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "identical": 7
+    },
+    "light": {
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "identical": 1
+    },
+    "controller": {
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "identical": 39
+    },
+    "input": {
+      "added": 0,
+      "removed": 0,
+      "changed": 0,
+      "identical": 27
+    }
+  },
+  "files": {
+    "arch/arm/boot/dts/mediatek/aud8110fpga-emmc.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "5b5456b94a1240ef62a24a3e6548c552a95243e99b333c65c23bc9fd5cdba54e",
+      "current_sha256": "5b5456b94a1240ef62a24a3e6548c552a95243e99b333c65c23bc9fd5cdba54e"
+    },
+    "arch/arm/boot/dts/mediatek/aud8110m1-emmc.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "0546fb44a80c33955e5f68afa2667800be7028d744b4888ecfeac42f65e9a6e7",
+      "current_sha256": "0546fb44a80c33955e5f68afa2667800be7028d744b4888ecfeac42f65e9a6e7"
+    },
+    "arch/arm/boot/dts/mediatek/aud8110p1.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "6b1661962de38305392600beb8daa5a638f7446b76c0d0d7556d003988ba18c0",
+      "current_sha256": "6b1661962de38305392600beb8daa5a638f7446b76c0d0d7556d003988ba18c0"
+    },
+    "arch/arm/boot/dts/mediatek/aud8110p2-d1-falcon.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "cae4a40dafd80b28b4352316b02e6db9662e66017e1674875b9ffd48c4a68d88",
+      "current_sha256": "cae4a40dafd80b28b4352316b02e6db9662e66017e1674875b9ffd48c4a68d88"
+    },
+    "arch/arm/boot/dts/mediatek/aud8110p2-d1.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "57de68b72d2925d46fb15b5fe4fc37a76e8d560055cf1bf62bde3dc94bd9c5db",
+      "current_sha256": "57de68b72d2925d46fb15b5fe4fc37a76e8d560055cf1bf62bde3dc94bd9c5db"
+    },
+    "arch/arm/boot/dts/mediatek/aud8110p2-d2.dts": {
+      "group": "board",
+      "status": "identical",
+      "previous_sha256": "a30baeb67ca37e38d6573f80c829caff2100097aa20a4fa9e59d5dcc8b758367",
+      "current_sha256": "a30baeb67ca37e38d6573f80c829caff2100097aa20a4fa9e59d5dcc8b758367"
+    },
+    "arch/arm/boot/dts/mediatek/aud8110p2-d3.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "ad0e0bb5f28f84a0a89f6facb5c1981a88e78a4063a7e1bf0fd5f5ed96f4649a",
+      "current_sha256": "ad0e0bb5f28f84a0a89f6facb5c1981a88e78a4063a7e1bf0fd5f5ed96f4649a"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113p2-d2.dts": {
+      "group": "board",
+      "status": "identical",
+      "previous_sha256": "43661742fcd986aebdcf0bb3b13f53b4d5784a37c301649ff5bdc5a663bf7974",
+      "current_sha256": "43661742fcd986aebdcf0bb3b13f53b4d5784a37c301649ff5bdc5a663bf7974"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113p2-d3.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "dc17b56cef1f7b7cf1485a1f76b25ea6b77041a999779c11d7174c2f3fde0556",
+      "current_sha256": "dc17b56cef1f7b7cf1485a1f76b25ea6b77041a999779c11d7174c2f3fde0556"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113sdm1-emmc-tcide.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "da0fa86202de6f11d65cd2b749560f25ea1b7b1cc729daf389773234dc144201",
+      "current_sha256": "da0fa86202de6f11d65cd2b749560f25ea1b7b1cc729daf389773234dc144201"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113sdm1-emmc.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "24ecc6fb4d6aebad37809fea643ee558e6c22ec0aa465acf3e9e3a0b84b1a943",
+      "current_sha256": "24ecc6fb4d6aebad37809fea643ee558e6c22ec0aa465acf3e9e3a0b84b1a943"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113sdp1-falcon.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "0eda7b8fba16a4a2999a9c199ce6cfc9919a705fba874a4acb540d9a7e3bcbd5",
+      "current_sha256": "0eda7b8fba16a4a2999a9c199ce6cfc9919a705fba874a4acb540d9a7e3bcbd5"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113sdp1-tcide.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "44fc57f7f3bdd829474ea5b85b57454f3c8449d4ed5ba898c5cfe7ab6da45040",
+      "current_sha256": "44fc57f7f3bdd829474ea5b85b57454f3c8449d4ed5ba898c5cfe7ab6da45040"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113sdp1.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "3acd66ec08d028fccac07e75a4b87b96c0aaeac8b5f104a3a2ac45d37ef6892c",
+      "current_sha256": "3acd66ec08d028fccac07e75a4b87b96c0aaeac8b5f104a3a2ac45d37ef6892c"
+    },
+    "arch/arm/boot/dts/mediatek/aud8113sp2-d3.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "0638d6e06876c8acb2b4353a6df59824605ebb12239042c0813eab0f466e9d4f",
+      "current_sha256": "0638d6e06876c8acb2b4353a6df59824605ebb12239042c0813eab0f466e9d4f"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512_ldvt.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "4e8bc0a3d31fd059649c86dac761fac2f46de897d161a227458bbbc35f7c89d2",
+      "current_sha256": "4e8bc0a3d31fd059649c86dac761fac2f46de897d161a227458bbbc35f7c89d2"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512am1v1_linux_slc.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "0a0fc45d759f032b0fa88775c8ac00d8b772c4aaad2a6bc8d02d86d177627b44",
+      "current_sha256": "0a0fc45d759f032b0fa88775c8ac00d8b772c4aaad2a6bc8d02d86d177627b44"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512am1v1_linux_slc_128m.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "9b185568385ef4a255bc78c4a5edff7df132ce71723be86945cbe75852dd8e8a",
+      "current_sha256": "9b185568385ef4a255bc78c4a5edff7df132ce71723be86945cbe75852dd8e8a"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512am1v1_linux_slc_64m.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "bca40c412357c26f90a9f04b83ae51decc8387802394466e7a50d15edd572ce8",
+      "current_sha256": "bca40c412357c26f90a9f04b83ae51decc8387802394466e7a50d15edd572ce8"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512ap1v1_linux_slc.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "140f4901770467addbb732dcff3c8eaf6dbe7d74c3c2f8d8919dcf75565b6fbc",
+      "current_sha256": "140f4901770467addbb732dcff3c8eaf6dbe7d74c3c2f8d8919dcf75565b6fbc"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512ap1v1_linux_slc_128m.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "ac22066cd9042bb11b50c271c440173f7c3bd0e9cb17f110af1bb900c28b3d1e",
+      "current_sha256": "ac22066cd9042bb11b50c271c440173f7c3bd0e9cb17f110af1bb900c28b3d1e"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512ap2v1_linux_slc.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "eb9c7d11d4cf85706dd5a2fac3ce72d2d369e59d7791691386167c4c45db9d52",
+      "current_sha256": "eb9c7d11d4cf85706dd5a2fac3ce72d2d369e59d7791691386167c4c45db9d52"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512ap2v1_linux_slc_128m.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "01ea4134c289b939d9c3836873443a46f29d8dd18ec6693bb1e04b033a58d2fa",
+      "current_sha256": "01ea4134c289b939d9c3836873443a46f29d8dd18ec6693bb1e04b033a58d2fa"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512bm1-emmc-32b.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "6debb75e706368a6f4b75db348839c8f4e14e8e8448d1caeeb4fb64b1d9e7884",
+      "current_sha256": "6debb75e706368a6f4b75db348839c8f4e14e8e8448d1caeeb4fb64b1d9e7884"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512bm1-snand-32b.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "73147514a6919aac0649f7eb2304e00ef354dceea448a355cb691d922e4fe786",
+      "current_sha256": "73147514a6919aac0649f7eb2304e00ef354dceea448a355cb691d922e4fe786"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512bp1-emmc-32b.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "6d3e4e0a65a229279cf0f53ed38e18a67ec93d5c026423cf2407bddbb6ac38e3",
+      "current_sha256": "6d3e4e0a65a229279cf0f53ed38e18a67ec93d5c026423cf2407bddbb6ac38e3"
+    },
+    "arch/arm/boot/dts/mediatek/aud8512bp1-snand-32b.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "18001ec99f9859504af115418605f0372ede2dd95eebc7fede3facead8b05bf2",
+      "current_sha256": "18001ec99f9859504af115418605f0372ede2dd95eebc7fede3facead8b05bf2"
+    },
+    "arch/arm/boot/dts/mediatek/bd71828.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "7a36556cfaae45972d1f9354d049a1c687c287d70bd77760e06871b288900736",
+      "current_sha256": "7a36556cfaae45972d1f9354d049a1c687c287d70bd77760e06871b288900736"
+    },
+    "arch/arm/boot/dts/mediatek/chianti-p2.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "c4ba67b5fd9da9951eea613a26b2c8b279e0b600b4d0688b0a0b67b5d6fe9aef",
+      "current_sha256": "c4ba67b5fd9da9951eea613a26b2c8b279e0b600b4d0688b0a0b67b5d6fe9aef"
+    },
+    "arch/arm/boot/dts/mediatek/chianti.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "f4899b75d121a49747536394a533fa81c2a8d5b9e897d2fe991c8b094a012d06",
+      "current_sha256": "f4899b75d121a49747536394a533fa81c2a8d5b9e897d2fe991c8b094a012d06"
+    },
+    "arch/arm/boot/dts/mediatek/chianti.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "c5dd0f017fb99bd537916e2d6459735483d913ee485c3113e4ce9e98858a2d11",
+      "current_sha256": "c5dd0f017fb99bd537916e2d6459735483d913ee485c3113e4ce9e98858a2d11"
+    },
+    "arch/arm/boot/dts/mediatek/fpga8512-emmc-32b.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "f55b96021aebf1c1c796085442c4ecbe3efc9859684ed547eefe91b20c2bf501",
+      "current_sha256": "f55b96021aebf1c1c796085442c4ecbe3efc9859684ed547eefe91b20c2bf501"
+    },
+    "arch/arm/boot/dts/mediatek/fpga8512-snand-32b.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "c3475b47c169bf77431acf12086c559546aa380893348c40e3fe5cfccc28e949",
+      "current_sha256": "c3475b47c169bf77431acf12086c559546aa380893348c40e3fe5cfccc28e949"
+    },
+    "arch/arm/boot/dts/mediatek/idme.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "cc1c9953f809772987254723871184dbeabc459f05cfe5423a9dd29a45f8a619",
+      "current_sha256": "cc1c9953f809772987254723871184dbeabc459f05cfe5423a9dd29a45f8a619"
+    },
+    "arch/arm/boot/dts/mediatek/malbec.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "352a27dc8f42a2e077a8ea22936e93c3de1a73569f803c97cb64698869f5626e",
+      "current_sha256": "352a27dc8f42a2e077a8ea22936e93c3de1a73569f803c97cb64698869f5626e"
+    },
+    "arch/arm/boot/dts/mediatek/malbec8113.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "28434da3058f9d9af399cdfe98d5c5430e59baa6cab41e0e86d7cacefee256b6",
+      "current_sha256": "28434da3058f9d9af399cdfe98d5c5430e59baa6cab41e0e86d7cacefee256b6"
+    },
+    "arch/arm/boot/dts/mediatek/malbec_virtual_sensor.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "4a80e58d0ff02aea57390352cdc454e4db3e8946781e65e4f84083424fa03a25",
+      "current_sha256": "4a80e58d0ff02aea57390352cdc454e4db3e8946781e65e4f84083424fa03a25"
+    },
+    "arch/arm/boot/dts/mediatek/mt6357.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "7b4aa105b36597bd32a0f67054089e9b26d74eeb8a7452e6ed93f8c8a8c7e365",
+      "current_sha256": "7b4aa105b36597bd32a0f67054089e9b26d74eeb8a7452e6ed93f8c8a8c7e365"
+    },
+    "arch/arm/boot/dts/mediatek/mt6395.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "8b1385be34f33b0437aab4edd716d0de48c87379e0d0c8a5f7b6a64e7b846c54",
+      "current_sha256": "8b1385be34f33b0437aab4edd716d0de48c87379e0d0c8a5f7b6a64e7b846c54"
+    },
+    "arch/arm/boot/dts/mediatek/mt6795.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "ed2fa4538053714c8da67c90116514d5825d18b732cd359a477635bf06a6ad65",
+      "current_sha256": "ed2fa4538053714c8da67c90116514d5825d18b732cd359a477635bf06a6ad65"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110-bellatrix-6.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "5eb075216db54e1ab259c5dfdf684d8a176e94a164ad963f0ab2a059c9672f21",
+      "current_sha256": "5eb075216db54e1ab259c5dfdf684d8a176e94a164ad963f0ab2a059c9672f21"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110-bellatrix-7.dts": {
+      "group": "board",
+      "status": "identical",
+      "previous_sha256": "063a93ab8eb799df396bb05bc9cb950099219aa58c5df5f552479e656ff0613b",
+      "current_sha256": "063a93ab8eb799df396bb05bc9cb950099219aa58c5df5f552479e656ff0613b"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110-bellatrix.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "5cb7b5f5ce07add7f9b1147d64ba4a3e4c012eff28a74767553a56dafa2b1e17",
+      "current_sha256": "5cb7b5f5ce07add7f9b1147d64ba4a3e4c012eff28a74767553a56dafa2b1e17"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110-bellatrix.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "649e244a3097c6d3482ac52414e8978d356591b72b45e7cfb743541d96b96bbe",
+      "current_sha256": "649e244a3097c6d3482ac52414e8978d356591b72b45e7cfb743541d96b96bbe"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110-malbec-proto.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "a70455914dab2aaada6afe4c58164e270a32d94e75cdc241cf9677fe5deefa10",
+      "current_sha256": "a70455914dab2aaada6afe4c58164e270a32d94e75cdc241cf9677fe5deefa10"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110-malbec.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "3ff3945fa671a277df5224b709ebb4f746c14f373aaae4bd1f3d0c025a93038c",
+      "current_sha256": "3ff3945fa671a277df5224b709ebb4f746c14f373aaae4bd1f3d0c025a93038c"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "10dc33227eaea43cbf3cac9e5544ecba30bf2de64cb496f3f6fd1464c456c640",
+      "current_sha256": "10dc33227eaea43cbf3cac9e5544ecba30bf2de64cb496f3f6fd1464c456c640"
+    },
+    "arch/arm/boot/dts/mediatek/mt8110fpga.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "a00d8dbf58568ada32b2efb06e7d45c202f9fdd8a1ec96318a35ed1cd0bd02ee",
+      "current_sha256": "a00d8dbf58568ada32b2efb06e7d45c202f9fdd8a1ec96318a35ed1cd0bd02ee"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113-barolo-proto-1.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "798b674eb7978501186e19748134c55d865cedbf118518cb98542c01a426f77d",
+      "current_sha256": "798b674eb7978501186e19748134c55d865cedbf118518cb98542c01a426f77d"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113-barolo.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "ee4aaa2c0571c67b3f7e82c0d0390168c8e77daf691c7514de180ee269d9c3ab",
+      "current_sha256": "ee4aaa2c0571c67b3f7e82c0d0390168c8e77daf691c7514de180ee269d9c3ab"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113-bellatrix-v3-226.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "d10af9186839c5a40b325a0b84475af3f77d43a7990054829005ad8f67592fe9",
+      "current_sha256": "d10af9186839c5a40b325a0b84475af3f77d43a7990054829005ad8f67592fe9"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113-bellatrix-v3.dts": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "aa6e67c82a5cda46db3f6e88491bc5c21712d18c1e3fc5aefad5c2500a5216fc",
+      "current_sha256": "aa6e67c82a5cda46db3f6e88491bc5c21712d18c1e3fc5aefad5c2500a5216fc"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113-bellatrix-v3.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "459ddd57b55156a1885c2b46a734fb62938acacd239a7a137c3b2cd7b6cf75a4",
+      "current_sha256": "459ddd57b55156a1885c2b46a734fb62938acacd239a7a137c3b2cd7b6cf75a4"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113-sangria.dts": {
+      "group": "board",
+      "status": "identical",
+      "previous_sha256": "a02dab42ae4b500290f42aa30558db28fb4a8df52dbf98ccadc5c851079505a0",
+      "current_sha256": "a02dab42ae4b500290f42aa30558db28fb4a8df52dbf98ccadc5c851079505a0"
+    },
+    "arch/arm/boot/dts/mediatek/mt8113sdm1.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "0a9bdb2b511dfc4558e99aef5ca934b3e0c02b7449a39d0dcaccf07e97c8057d",
+      "current_sha256": "0a9bdb2b511dfc4558e99aef5ca934b3e0c02b7449a39d0dcaccf07e97c8057d"
+    },
+    "arch/arm/boot/dts/mediatek/mt8512-clkao.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "6325918244ae1d156d7f22fa55cce3bf064690015efeb16b05e6f6900e233cb2",
+      "current_sha256": "6325918244ae1d156d7f22fa55cce3bf064690015efeb16b05e6f6900e233cb2"
+    },
+    "arch/arm/boot/dts/mediatek/mt8512.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "333d1166d995469a5c8b296b0e7c8462e3c2e25fc788042b3fb4f6277eea987c",
+      "current_sha256": "333d1166d995469a5c8b296b0e7c8462e3c2e25fc788042b3fb4f6277eea987c"
+    },
+    "arch/arm/boot/dts/mediatek/mt8512a.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "4c6a2cfe2efe72ac675363f635a05c9976f7158db39574eaace7f0f760c72bf8",
+      "current_sha256": "4c6a2cfe2efe72ac675363f635a05c9976f7158db39574eaace7f0f760c72bf8"
+    },
+    "arch/arm/boot/dts/mediatek/mt8512a_fpga.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "b5fccb289e94c85c6ff4f19b7a7224670b71ba3daefa1d282f671acd9694f308",
+      "current_sha256": "b5fccb289e94c85c6ff4f19b7a7224670b71ba3daefa1d282f671acd9694f308"
+    },
+    "arch/arm/boot/dts/mediatek/mt8512b.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "19a79c396eb392d47a05ac7eeb0f1b1371eae39e7c2bcfd861f362c5b06c144f",
+      "current_sha256": "19a79c396eb392d47a05ac7eeb0f1b1371eae39e7c2bcfd861f362c5b06c144f"
+    },
+    "arch/arm/boot/dts/mediatek/mt8512fpga.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "fd34676b5823a6f13f0e1206f075e4c23aadb4531b83eeafa9da641d990d3484",
+      "current_sha256": "fd34676b5823a6f13f0e1206f075e4c23aadb4531b83eeafa9da641d990d3484"
+    },
+    "arch/arm/boot/dts/mediatek/rt9426.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "4c7e623a4309b2bd6ae61a359849fe5db627a97ff46600ec67c50f1c4e66840f",
+      "current_sha256": "4c7e623a4309b2bd6ae61a359849fe5db627a97ff46600ec67c50f1c4e66840f"
+    },
+    "arch/arm/boot/dts/mediatek/rt9460.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "842d6fa2b8b05e560a52fd54d006b8503acaa5c81a55e372fae47db1a5aa2d0b",
+      "current_sha256": "842d6fa2b8b05e560a52fd54d006b8503acaa5c81a55e372fae47db1a5aa2d0b"
+    },
+    "arch/arm/boot/dts/mediatek/rt9467.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "0253c1812cb33581603d81cca290090aa2bb39f672c852a7dd865e300120ae2e",
+      "current_sha256": "0253c1812cb33581603d81cca290090aa2bb39f672c852a7dd865e300120ae2e"
+    },
+    "arch/arm/boot/dts/mediatek/rt9471.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "679844f693fc12ef4fcb109ff438bdc06707c535d4e0550d124043fe6192a92c",
+      "current_sha256": "679844f693fc12ef4fcb109ff438bdc06707c535d4e0550d124043fe6192a92c"
+    },
+    "arch/arm/boot/dts/mediatek/sangria.dts": {
+      "group": "board",
+      "status": "identical",
+      "previous_sha256": "ab8a22ed549c33fd987eaa3dbd2a5b92d238dec38891259ee900e7b23f5e2cc9",
+      "current_sha256": "ab8a22ed549c33fd987eaa3dbd2a5b92d238dec38891259ee900e7b23f5e2cc9"
+    },
+    "arch/arm/boot/dts/mediatek/sangria.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "ec90aebb2fc917dd29e2c59a979f7eb0290154ed7defeb407f7b3b8ecef53287",
+      "current_sha256": "ec90aebb2fc917dd29e2c59a979f7eb0290154ed7defeb407f7b3b8ecef53287"
+    },
+    "arch/arm/boot/dts/mediatek/sangria_virtual_sensor.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "ea64efd22a3174e420a3d8c43b1ebb99d58618defec0e4f05d0eef4e87279e84",
+      "current_sha256": "ea64efd22a3174e420a3d8c43b1ebb99d58618defec0e4f05d0eef4e87279e84"
+    },
+    "arch/arm/boot/dts/mediatek/tcide.dtsi": {
+      "group": "other_tree",
+      "status": "identical",
+      "previous_sha256": "e0f2ec357391e283efc256bf134b4ac5be1b98b379e6d4925a7dc65f7081af80",
+      "current_sha256": "e0f2ec357391e283efc256bf134b4ac5be1b98b379e6d4925a7dc65f7081af80"
+    },
+    "arch/arm/configs/chianti_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "27fc56bd468b9f3322096362384e76124855999c0ff81b1adbb48f5b2021d7c9",
+      "current_sha256": "27fc56bd468b9f3322096362384e76124855999c0ff81b1adbb48f5b2021d7c9"
+    },
+    "arch/arm/configs/chianti_p2_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "d76c6ce3f8769d031e632e825586db7f9a57e7eeb38f5baa1c03dec15fb0a5da",
+      "current_sha256": "d76c6ce3f8769d031e632e825586db7f9a57e7eeb38f5baa1c03dec15fb0a5da"
+    },
+    "arch/arm/configs/malbec8113_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "258e14b57793ea2ce2c93c28ddefc4919f76449f868f17b9fa328208a1604b06",
+      "current_sha256": "258e14b57793ea2ce2c93c28ddefc4919f76449f868f17b9fa328208a1604b06"
+    },
+    "arch/arm/configs/malbec_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "a71e0efb698a6ba2e3247b4e5077f523c2763ea23be193ece9934d0bc6a8e551",
+      "current_sha256": "a71e0efb698a6ba2e3247b4e5077f523c2763ea23be193ece9934d0bc6a8e551"
+    },
+    "arch/arm/configs/mt8110-bellatrix_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "04a965f469bb2fb1e2e707ba7c3ee19ca3dbcf05bbbd1cb2022869bfa6d9250e",
+      "current_sha256": "04a965f469bb2fb1e2e707ba7c3ee19ca3dbcf05bbbd1cb2022869bfa6d9250e"
+    },
+    "arch/arm/configs/mt8113-bellatrix-v4_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "1f709a98b51d14a93044b4daa451447ddb3bdb3002a4c9c347af6af26728f6e8",
+      "current_sha256": "1f709a98b51d14a93044b4daa451447ddb3bdb3002a4c9c347af6af26728f6e8"
+    },
+    "arch/arm/configs/sangria_defconfig": {
+      "group": "config",
+      "status": "identical",
+      "previous_sha256": "104a1d35284230dd25cdde5cc6122b67341f6842f137526300deed1c793daa87",
+      "current_sha256": "104a1d35284230dd25cdde5cc6122b67341f6842f137526300deed1c793daa87"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_core.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "72c5d5917e8b413c2ac093c74d3f5fbd216f332dc45a5010aa62b616ba8f1a3b",
+      "current_sha256": "72c5d5917e8b413c2ac093c74d3f5fbd216f332dc45a5010aa62b616ba8f1a3b"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_core.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "3501ddee718e23c675b9084e1f7aab968294b5b111848469bc8f99b0a6458679",
+      "current_sha256": "3501ddee718e23c675b9084e1f7aab968294b5b111848469bc8f99b0a6458679"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_devtree.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "00b8a4176b365d3f485b832746d390f8b071e188a34b5d3537c2590c2199c64c",
+      "current_sha256": "00b8a4176b365d3f485b832746d390f8b071e188a34b5d3537c2590c2199c64c"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_i2c.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "55707ca1e03cd49aeb91037bbd0eca9d77ee4e39d6101840a8f1a6270f3e6bb1",
+      "current_sha256": "55707ca1e03cd49aeb91037bbd0eca9d77ee4e39d6101840a8f1a6270f3e6bb1"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_mt_common.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "7c5074a92518d4d6f5a2c83d5d843f8c4c92681173c71faffe5260dd00c8b018",
+      "current_sha256": "7c5074a92518d4d6f5a2c83d5d843f8c4c92681173c71faffe5260dd00c8b018"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_mta.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "8063a41ddc0e3ced7ecef7199ff91155301b04986712345f584c43fde08e48ea",
+      "current_sha256": "8063a41ddc0e3ced7ecef7199ff91155301b04986712345f584c43fde08e48ea"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_mtb.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "5d40277020192a3bb13e3144297f195ba084c0c02e9ec74a34cb09a3cb36ef70",
+      "current_sha256": "5d40277020192a3bb13e3144297f195ba084c0c02e9ec74a34cb09a3cb36ef70"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_platform.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "565b2775920c78b9e403d145537e8ed6c908a0d180b710a799ada797fef797a2",
+      "current_sha256": "565b2775920c78b9e403d145537e8ed6c908a0d180b710a799ada797fef797a2"
+    },
+    "drivers/input/touchscreen/cyttsp5/cyttsp5_platform.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "ec6b33d131fa9e1ae4c06e9b3aa84155325d8dce3f1692441b09649121b3c6b5",
+      "current_sha256": "ec6b33d131fa9e1ae4c06e9b3aa84155325d8dce3f1692441b09649121b3c6b5"
+    },
+    "drivers/input/touchscreen/focaltech/focaltech_common.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "072f1efa30647f555d9401e59c0c213e80a98a97eb355d4a1916f1babfa1bef8",
+      "current_sha256": "072f1efa30647f555d9401e59c0c213e80a98a97eb355d4a1916f1babfa1bef8"
+    },
+    "drivers/input/touchscreen/focaltech/focaltech_config.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "8844f369f0e05cfb6be9969e1f4220e4bb89d261dc06dfbc07f3d4b6b1bd05db",
+      "current_sha256": "8844f369f0e05cfb6be9969e1f4220e4bb89d261dc06dfbc07f3d4b6b1bd05db"
+    },
+    "drivers/input/touchscreen/focaltech/focaltech_core.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "2f95e5fbe7142f580c4fb5c306a413f124cc068c6ddafdd41103dd3a92e3cf84",
+      "current_sha256": "2f95e5fbe7142f580c4fb5c306a413f124cc068c6ddafdd41103dd3a92e3cf84"
+    },
+    "drivers/input/touchscreen/focaltech/focaltech_core.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "444e712dfa1638ee49cc2de00b9f6ff2a7e9df9f161bdd99eee31d0e03d668a1",
+      "current_sha256": "444e712dfa1638ee49cc2de00b9f6ff2a7e9df9f161bdd99eee31d0e03d668a1"
+    },
+    "drivers/input/touchscreen/focaltech/focaltech_gesture.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "5e3eaa7949e74fe3cee6a4497e14c4640dcf996507417e85c27417d588c372fe",
+      "current_sha256": "5e3eaa7949e74fe3cee6a4497e14c4640dcf996507417e85c27417d588c372fe"
+    },
+    "drivers/input/touchscreen/focaltech/focaltech_i2c.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "dafc28545bd3135d189dfe9077a8953c24203a9b7ff15f4e0edccf13322b3f71",
+      "current_sha256": "dafc28545bd3135d189dfe9077a8953c24203a9b7ff15f4e0edccf13322b3f71"
+    },
+    "drivers/input/touchscreen/ili211x/ilitek_drv_common.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "eeaf55c51f6c509acbd3a10e7fef9721187eb5f5c9e2c7a036b6b578db251ada",
+      "current_sha256": "eeaf55c51f6c509acbd3a10e7fef9721187eb5f5c9e2c7a036b6b578db251ada"
+    },
+    "drivers/input/touchscreen/ili211x/ilitek_drv_extern.h": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "b6428170f7c36e0bf1895b3d02b7e581e40908df54367ac7f65a98b76d1de59c",
+      "current_sha256": "b6428170f7c36e0bf1895b3d02b7e581e40908df54367ac7f65a98b76d1de59c"
+    },
+    "drivers/input/touchscreen/ili211x/ilitek_drv_main.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "7d716eacee032694c082260bfd80f91fb22889f67f22052ad55d525bad527513",
+      "current_sha256": "7d716eacee032694c082260bfd80f91fb22889f67f22052ad55d525bad527513"
+    },
+    "drivers/input/touchscreen/ili211x/ilitek_drv_mtk.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "249bc3c410e55bd34f5f8761381b150d9af188a82a58e38472ef381a7869c9a7",
+      "current_sha256": "249bc3c410e55bd34f5f8761381b150d9af188a82a58e38472ef381a7869c9a7"
+    },
+    "drivers/input/touchscreen/pt5/pt_core.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "89c018d86bce650424cb74e0687792e593e7df0f106d2055000d3f392b3c37ec",
+      "current_sha256": "89c018d86bce650424cb74e0687792e593e7df0f106d2055000d3f392b3c37ec"
+    },
+    "drivers/input/touchscreen/pt5/pt_devtree.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "bb03b474699bdbb3f268b380a1ad50567352f352ddc95ec69858df071fd1bf4f",
+      "current_sha256": "bb03b474699bdbb3f268b380a1ad50567352f352ddc95ec69858df071fd1bf4f"
+    },
+    "drivers/input/touchscreen/pt5/pt_i2c.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "bd51b64bcef253726bc993597401549a6e24ecda832addf5e0efb234a84c51e7",
+      "current_sha256": "bd51b64bcef253726bc993597401549a6e24ecda832addf5e0efb234a84c51e7"
+    },
+    "drivers/input/touchscreen/pt5/pt_mt_common.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "b82a5f195887078261a1b69ec33180feaf333e76d9d8c365b7faa09bf0a56e26",
+      "current_sha256": "b82a5f195887078261a1b69ec33180feaf333e76d9d8c365b7faa09bf0a56e26"
+    },
+    "drivers/input/touchscreen/pt5/pt_mta.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "afab68495c72a6922485bfeeb3e0882c9f8fd2e729c487257001cd07bf54e8e8",
+      "current_sha256": "afab68495c72a6922485bfeeb3e0882c9f8fd2e729c487257001cd07bf54e8e8"
+    },
+    "drivers/input/touchscreen/pt5/pt_mtb.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "5df47ecbe832b3b20fd755960cd1b354834e19d3b434ac69c48417eca85d4ea4",
+      "current_sha256": "5df47ecbe832b3b20fd755960cd1b354834e19d3b434ac69c48417eca85d4ea4"
+    },
+    "drivers/input/touchscreen/pt5/pt_platform.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "0c23547aab046e0c810d885254328a89b6e501296ef4541a2ad6c86bf4939f1e",
+      "current_sha256": "0c23547aab046e0c810d885254328a89b6e501296ef4541a2ad6c86bf4939f1e"
+    },
+    "drivers/input/touchscreen/wacom_i2c.c": {
+      "group": "input",
+      "status": "identical",
+      "previous_sha256": "06bd96fa35fba378e016427215c697f94cd43e92085b2141e0b7b831ed7ba004",
+      "current_sha256": "06bd96fa35fba378e016427215c697f94cd43e92085b2141e0b7b831ed7ba004"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_dpi_config.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "df90dcfdba859819a08089f926fab12bc26293027542d093b964803a64e0ce3f",
+      "current_sha256": "df90dcfdba859819a08089f926fab12bc26293027542d093b964803a64e0ce3f"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_dpi_config.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "f01964a1d9573adabbd103a07df3f31153f86088e6ce5f0e21a47835e6feb042",
+      "current_sha256": "f01964a1d9573adabbd103a07df3f31153f86088e6ce5f0e21a47835e6feb042"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_hal.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "d5aec8f624f8557af0a1cb3bd175bebd1fc6ae3c62c545f196f8095e2dd68e3e",
+      "current_sha256": "d5aec8f624f8557af0a1cb3bd175bebd1fc6ae3c62c545f196f8095e2dd68e3e"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_hal.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "91ad1fa4b72d0f9440165de9b05b71e768f8c05f75d51733b4ff207973b3f1db",
+      "current_sha256": "91ad1fa4b72d0f9440165de9b05b71e768f8c05f75d51733b4ff207973b3f1db"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_pipeline_config.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "8dfd5f5e2fdeae614f98be9941de215a975fd12c60428035433a86ac77842f3f",
+      "current_sha256": "8dfd5f5e2fdeae614f98be9941de215a975fd12c60428035433a86ac77842f3f"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_pipeline_config.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "8af53d1adfe319c5e101c5be607dddeb7a414e99e44fbaacd27f809ad505a365",
+      "current_sha256": "8af53d1adfe319c5e101c5be607dddeb7a414e99e44fbaacd27f809ad505a365"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_reg.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "8a2075d3c1d5dd1cc9d1842d6eb7d42fdec52c6949e5df294b8d8f47168dfe91",
+      "current_sha256": "8a2075d3c1d5dd1cc9d1842d6eb7d42fdec52c6949e5df294b8d8f47168dfe91"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_regal_config.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "585362ee537f075671b56d79ac6a22bb47a1f8f60d8810a69151585a088c0dd1",
+      "current_sha256": "585362ee537f075671b56d79ac6a22bb47a1f8f60d8810a69151585a088c0dd1"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_regal_config.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "254e55f65cd551ecaa0635288f0ff16f6a6b7ed5fcdaa2cd08e06245969b938e",
+      "current_sha256": "254e55f65cd551ecaa0635288f0ff16f6a6b7ed5fcdaa2cd08e06245969b938e"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_tcon_config.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "61db5708d75a49cd501557ecceb3388944d020fee4a416fa3067bd3febbbc23d",
+      "current_sha256": "61db5708d75a49cd501557ecceb3388944d020fee4a416fa3067bd3febbbc23d"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_tcon_config.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "bb2277c1175cf76cc3d884416f392f6114f750d32fac147ee7269849b604148a",
+      "current_sha256": "bb2277c1175cf76cc3d884416f392f6114f750d32fac147ee7269849b604148a"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_wf_lut_config.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "5622505eee1ffcb9913d63b8f77265fbd99e276f43dd4bb58cabd88c8afda668",
+      "current_sha256": "5622505eee1ffcb9913d63b8f77265fbd99e276f43dd4bb58cabd88c8afda668"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_wf_lut_config.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "a75da2a7a1dd3afe8cf5907983a5631235625ae16489888ca431a402bcf56483",
+      "current_sha256": "a75da2a7a1dd3afe8cf5907983a5631235625ae16489888ca431a402bcf56483"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_wf_lut_rdma_config.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "ea23fd02a3b333ec6d49a6a87a0d8d3e6214441cff4658d7eb7afd3f1f4dd4ab",
+      "current_sha256": "ea23fd02a3b333ec6d49a6a87a0d8d3e6214441cff4658d7eb7afd3f1f4dd4ab"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hal/hwtcon_wf_lut_rdma_config.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "669e5fc0d83cc759bf81c0432516f5d81c3b95e3f42df0f91243504f6f10f866",
+      "current_sha256": "669e5fc0d83cc759bf81c0432516f5d81c3b95e3f42df0f91243504f6f10f866"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_cmdq.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "773543bc0c71c763a2a7404bc475748037c7c3de97e3b7799f97df1ddb9df53b",
+      "current_sha256": "773543bc0c71c763a2a7404bc475748037c7c3de97e3b7799f97df1ddb9df53b"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_cmdq.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "ac0f7991bbc41c72ca55e459c577cdc604d2359f1579ae7a97ce2001ad34ec59",
+      "current_sha256": "ac0f7991bbc41c72ca55e459c577cdc604d2359f1579ae7a97ce2001ad34ec59"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_core.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "4fd5f87870188e84218f7929ad72fcdfe7a13dfc57dd637f0348160f6795dea1",
+      "current_sha256": "4fd5f87870188e84218f7929ad72fcdfe7a13dfc57dd637f0348160f6795dea1"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_core.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "7899aa7e628019b4349bf6ec1eb32ca621f4c74d3517c72ca9c7f74aa974b96d",
+      "current_sha256": "7899aa7e628019b4349bf6ec1eb32ca621f4c74d3517c72ca9c7f74aa974b96d"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_debug.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "0a361fdc87f6cc1bac0bf0b33578cd81e8d57b17bd3d613575b822974226b45d",
+      "current_sha256": "0a361fdc87f6cc1bac0bf0b33578cd81e8d57b17bd3d613575b822974226b45d"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_debug.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "c6b5333c337c1d6e46bc5340884b8f2366860646044a2d650b589a7a70f08bea",
+      "current_sha256": "c6b5333c337c1d6e46bc5340884b8f2366860646044a2d650b589a7a70f08bea"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_debug_read.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "5a7aa7560261d24ca5b57a77adcfcf0e7607a5e7585743a143f4fccdeb75242f",
+      "current_sha256": "5a7aa7560261d24ca5b57a77adcfcf0e7607a5e7585743a143f4fccdeb75242f"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_def.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "b84e749c7dc14ae56d838259ec5638518c2867507bb1d1f504a2eec59024dd7a",
+      "current_sha256": "b84e749c7dc14ae56d838259ec5638518c2867507bb1d1f504a2eec59024dd7a"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_driver.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "1c7cbfd7dae310ff54d19baa822932dfd901937f96e2b6fda2ff031cea3f41f0",
+      "current_sha256": "1c7cbfd7dae310ff54d19baa822932dfd901937f96e2b6fda2ff031cea3f41f0"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_driver.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "033bd27b018d5a1d347a69c8d68b6db91d38333395a597e0aca4a52a63275c60",
+      "current_sha256": "033bd27b018d5a1d347a69c8d68b6db91d38333395a597e0aca4a52a63275c60"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_epd.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "719397bf727964ef127014a4fa294f0299295c7b1ea6e52e4af381af23d066eb",
+      "current_sha256": "719397bf727964ef127014a4fa294f0299295c7b1ea6e52e4af381af23d066eb"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_epd.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "83d6349c1bfd93456fb2c303ef8b85a275f78d0436d2ccd7ec8eeea4a17b666a",
+      "current_sha256": "83d6349c1bfd93456fb2c303ef8b85a275f78d0436d2ccd7ec8eeea4a17b666a"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_extra_feature.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "3380d476e7700d8aac1ad1ef8024f5e2b0958a52f7e71f59f40a77e06a7904f1",
+      "current_sha256": "3380d476e7700d8aac1ad1ef8024f5e2b0958a52f7e71f59f40a77e06a7904f1"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_fb.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "6ac91339934909fc43b094dac749eda2e0681cc6f0fc4e45a45095cf95c08fe8",
+      "current_sha256": "6ac91339934909fc43b094dac749eda2e0681cc6f0fc4e45a45095cf95c08fe8"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_fb.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "6327a80b90bb59b77a2b828d6e137265a84c4137260fa2d5c88ee09ae6fd0b4d",
+      "current_sha256": "6327a80b90bb59b77a2b828d6e137265a84c4137260fa2d5c88ee09ae6fd0b4d"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_file.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "02cb65142407a7f4deaea0855a3cc725ca7f7036153a3f4a2190af67427ae084",
+      "current_sha256": "02cb65142407a7f4deaea0855a3cc725ca7f7036153a3f4a2190af67427ae084"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_file.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "ddbff7ecd3ccbdfa853e254a1218ac51d18ce124b081912b0c892f37c54ba0f0",
+      "current_sha256": "ddbff7ecd3ccbdfa853e254a1218ac51d18ce124b081912b0c892f37c54ba0f0"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_lightbox.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "6945d11426759034a670711143188b1be92c066479b23be06e1dbe52efb6d392",
+      "current_sha256": "6945d11426759034a670711143188b1be92c066479b23be06e1dbe52efb6d392"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_lightbox.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "a8255d35755a297245c10b54bc395b885b2b2c70498ff50f8523cec204b2b3b4",
+      "current_sha256": "a8255d35755a297245c10b54bc395b885b2b2c70498ff50f8523cec204b2b3b4"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_mdp.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "14cb0879b88e64096f230d0d04c2e1c441a16ccb2ea0e7e486f5b012d2ed13af",
+      "current_sha256": "14cb0879b88e64096f230d0d04c2e1c441a16ccb2ea0e7e486f5b012d2ed13af"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_mdp.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "64cfa4e25d1b4167ccbfa79735dd1a6093eb13ea1306c69933ca46c292d31a9e",
+      "current_sha256": "64cfa4e25d1b4167ccbfa79735dd1a6093eb13ea1306c69933ca46c292d31a9e"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_rect.c": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "f16ba91d37ee32f4157d90f22a2c6af163a8befd32fff549d6997fee00e1842b",
+      "current_sha256": "f16ba91d37ee32f4157d90f22a2c6af163a8befd32fff549d6997fee00e1842b"
+    },
+    "drivers/misc/mediatek/hwtcon_v2/hwtcon_rect.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "ba60f3f7fb8d7a2717b31368c95ba154fdb6e0751991e4362dec82cccbbc814d",
+      "current_sha256": "ba60f3f7fb8d7a2717b31368c95ba154fdb6e0751991e4362dec82cccbbc814d"
+    },
+    "drivers/video/backlight/fp996x_bl.c": {
+      "group": "light",
+      "status": "identical",
+      "previous_sha256": "275c52030a7be14c70a13153d9d8c9217a0a3d076790794aa860707449357c09",
+      "current_sha256": "275c52030a7be14c70a13153d9d8c9217a0a3d076790794aa860707449357c09"
+    },
+    "include/linux/hwtcon_ioctl_cmd.h": {
+      "group": "controller",
+      "status": "identical",
+      "previous_sha256": "b208099d3d2330c9e6b90160782ac5ee46845d152010f9059c0aa961052d08d9",
+      "current_sha256": "b208099d3d2330c9e6b90160782ac5ee46845d152010f9059c0aa961052d08d9"
+    }
+  }
+}

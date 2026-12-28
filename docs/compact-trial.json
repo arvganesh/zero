@@ -1,0 +1,18 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "recovery": "unverified",
+  "verified_backup_bytes": 0,
+  "utilities": "5.20.3 ARM32",
+  "disk": "generated tmpfs file",
+  "user_area_bytes": 15758000128,
+  "payload_bytes": 23085568,
+  "denied_without_disk_group": true,
+  "denied_output_files": 0,
+  "receipt_bytes": 326,
+  "regions": 4,
+  "source_rereads": 4,
+  "final_sector": 30777343,
+  "checksums_matched": true
+}

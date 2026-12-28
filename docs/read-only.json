@@ -1,0 +1,54 @@
+{
+  "simulation": "passed",
+  "hardware_ready": false,
+  "physical_recovery_verified": false,
+  "original_sync_refused": true,
+  "original_unchanged": true,
+  "restored_page": 2,
+  "restored_bookmarks": 1,
+  "generation": 3,
+  "changed_caption_pixels": 2684,
+  "wake_restored": true,
+  "cold_boots": 3,
+  "seed": {
+    "reads": 16,
+    "writes": 3,
+    "flushes": 3,
+    "initial_generation": 0,
+    "final_generation": 3,
+    "screens": 4,
+    "abrupt_exit": true,
+    "warning": false,
+    "partial_bytes": 0
+  },
+  "snapshot": {
+    "reader_sha256": "8795126facca324fc0f633855c22cc4fa99ce54608e27daabb0981aec988796b",
+    "frames": {
+      "home": "3947b56bba5dc8b9d89ff2f68167069273d9fd95b4698eccc223ff21649f91b2",
+      "bookmarked": "2979ffaa706faee3c46dc424e4bcd4764fb0670a4ebac9c5482ae4c64b2fda3f",
+      "removed": "0990936492cc71096754ad903c8b4546da9cc22bc006744590573734108785f3",
+      "next": "ac33487a21eecf500a96ac9ee19620aa795f2461dcd966c1549ab0452ff355f0",
+      "standby": "c82ea1f27c8290e1afbcda41d34c496865192c0e8cae884e9dac3e0700ef2a2e",
+      "controls": "2360b8779563cf2bf25563e67e3e0a428c522fe1398513186bad9118986e5ea5",
+      "daylight": "ba867a6a012e6e04be9392a9401569aabde2deaa871f6c08b7de0faf8e0ac45f",
+      "library": "a47979997cf79073b2fd36575221d08e6e165f818dfad367f46bb218d87215ca",
+      "second": "37cf4a80888e2cbecb2228fe22b3e92065609bbcaf79d543ad352b93b11930a8",
+      "second-open": "5f80a753e8743fb03af79b02bb78119a1caa28c7a2e7b78a9530f37663694d0e"
+    },
+    "screens": 12,
+    "journal_writes": 0,
+    "mmc_events": 0,
+    "disks": 0
+  },
+  "reopened": {
+    "reader_sha256": "7e824000dcdcd1437a9b766bb10fa238a1ad5a5b34a631b8ba0627929495bc61",
+    "frames": {
+      "home": "a1d85eada5f3930864fd9c653087038d691a3d7980e1383a1ba25d702a0baac6",
+      "bookmarked": "f3bbca003ab14f4e9d69bcdb66d210d097a82b8fa4ba1f4b54603b1f24b829a7"
+    },
+    "screens": 2,
+    "journal_writes": 0,
+    "mmc_events": 0,
+    "disks": 1
+  }
+}

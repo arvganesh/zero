@@ -1,0 +1,56 @@
+Boot 1: micro
+PASS EL0 translation checks
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=1271008 p95_ns=1370000 p99_ns=1452992 mean_work_ns=1074067 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=105008 p95_ns=1259008 p99_ns=1338000 mean_work_ns=1230707 digest=65d9b56886c293e1
+DONE micro
+Boot 1: linux
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=795008 p95_ns=936000 p99_ns=1116992 mean_work_ns=725782 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=353008 p95_ns=715008 p99_ns=852000 mean_work_ns=809299 digest=65d9b56886c293e1
+DONE linux
+[    1.382998] reboot: Power down
+Boot 2: linux
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=757008 p95_ns=897008 p99_ns=966992 mean_work_ns=687821 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=304992 p95_ns=708992 p99_ns=850000 mean_work_ns=748787 digest=65d9b56886c293e1
+DONE linux
+[    1.251884] reboot: Power down
+Boot 2: micro
+PASS EL0 translation checks
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=1242992 p95_ns=1336000 p99_ns=1376000 mean_work_ns=1032829 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=104000 p95_ns=1177008 p99_ns=1298992 mean_work_ns=1201549 digest=65d9b56886c293e1
+DONE micro
+Boot 3: micro
+PASS EL0 translation checks
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=1270000 p95_ns=1356992 p99_ns=1390992 mean_work_ns=1054299 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=104992 p95_ns=1212992 p99_ns=1317008 mean_work_ns=1227270 digest=65d9b56886c293e1
+DONE micro
+Boot 3: linux
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=840000 p95_ns=1036000 p99_ns=1172000 mean_work_ns=774337 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=351008 p95_ns=784000 p99_ns=901008 mean_work_ns=826936 digest=65d9b56886c293e1
+DONE linux
+[    1.418400] reboot: Power down
+Boot 4: linux
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=830000 p95_ns=1011008 p99_ns=1224992 mean_work_ns=779041 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=354000 p95_ns=746000 p99_ns=820000 mean_work_ns=815262 digest=65d9b56886c293e1
+DONE linux
+[    1.405966] reboot: Power down
+Boot 4: micro
+PASS EL0 translation checks
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=1294000 p95_ns=1408000 p99_ns=1452000 mean_work_ns=1074329 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=106000 p95_ns=1277008 p99_ns=1337008 mean_work_ns=1240512 digest=65d9b56886c293e1
+DONE micro
+Boot 5: micro
+PASS EL0 translation checks
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=1276000 p95_ns=1382992 p99_ns=1418000 mean_work_ns=1064920 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=105008 p95_ns=1264000 p99_ns=1303008 mean_work_ns=1238466 digest=65d9b56886c293e1
+DONE micro
+Boot 5: linux
+RESULT mode=demand turns=240 hits=48 renders=192 p50_ns=759008 p95_ns=891008 p99_ns=969008 mean_work_ns=689087 digest=65d9b56886c293e1
+RESULT mode=ahead turns=240 hits=216 renders=228 p50_ns=325008 p95_ns=708000 p99_ns=818000 mean_work_ns=774100 digest=65d9b56886c293e1
+DONE linux
+[    1.302814] reboot: Power down
+Medians across boots (microseconds, QEMU virtual counter)
+guest   mode     hits     renders    p50      p95      p99     mean-work
+micro   demand  48/240      192   1271.0   1370.0   1418.0   1064.9
+micro   ahead   216/240      228    105.0   1259.0   1317.0   1230.7
+linux   demand  48/240      192    795.0    936.0   1117.0    725.8
+linux   ahead   216/240      228    351.0    715.0    850.0    809.3

@@ -1,0 +1,220 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "temporary_boot": "unverified",
+  "recovery": "unverified",
+  "verified_backup_bytes": 0,
+  "automatic_hardware_fallback_verified": false,
+  "firmware": "5.20.3",
+  "user_area_bytes": 15758000128,
+  "profile": "sim-live-watch",
+  "host_resets": 0,
+  "startup_budget_ns": 4000000000,
+  "interval_ns": 2500000000,
+  "reader_sha256": "8f285f3041ad9bedc82853ea04cce6fd83b4be8af9cbe2db6fd9cd9de8fdb7e3",
+  "fixture_sha256": "18844535182f905abffe4f3a43a45a3506d02798f08f73267c1296efca5b20ed",
+  "cases": {
+    "prompt": {
+      "timer": {
+        "arms": 1,
+        "acknowledgments": 1,
+        "pulses": 1,
+        "expirations": 1,
+        "pending_after_reset": false,
+        "startup_ns": 4010880000,
+        "last_check_ns": 6514654000,
+        "reset_ns": 6518088000,
+        "stock_observed_ns": 8267322000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 2,
+      "observed": {
+        "samples": 3,
+        "pc": 1174481008,
+        "counter": 3,
+        "frozen_ns": 396359000,
+        "accepted": 0
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 4
+      },
+      "trial_sha256": "18844535182f905abffe4f3a43a45a3506d02798f08f73267c1296efca5b20ed"
+    },
+    "reading": {
+      "timer": {
+        "arms": 1,
+        "acknowledgments": 1,
+        "pulses": 3,
+        "expirations": 1,
+        "pending_after_reset": false,
+        "startup_ns": 4001922000,
+        "last_check_ns": 11522104000,
+        "reset_ns": 11522377000,
+        "stock_observed_ns": 7921399000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 6,
+      "observed": {
+        "samples": 3,
+        "pc": 1174481008,
+        "counter": 19,
+        "frozen_ns": 9021269000,
+        "accepted": 3
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 12
+      },
+      "trial_sha256": "18844535182f905abffe4f3a43a45a3506d02798f08f73267c1296efca5b20ed"
+    },
+    "standby": {
+      "timer": {
+        "arms": 1,
+        "acknowledgments": 1,
+        "pulses": 3,
+        "expirations": 1,
+        "pending_after_reset": false,
+        "startup_ns": 4009173000,
+        "last_check_ns": 11527690000,
+        "reset_ns": 11527906000,
+        "stock_observed_ns": 7867520000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 7,
+      "observed": {
+        "samples": 3,
+        "pc": 1174488188,
+        "counter": 19,
+        "frozen_ns": 9022742000,
+        "accepted": 3
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 12
+      },
+      "trial_sha256": "18844535182f905abffe4f3a43a45a3506d02798f08f73267c1296efca5b20ed"
+    },
+    "healthy": {
+      "timer": {
+        "arms": 1,
+        "acknowledgments": 1,
+        "pulses": 50,
+        "expirations": 0,
+        "pending_after_reset": false,
+        "startup_ns": 4010671000,
+        "last_check_ns": 126868426000,
+        "reset_ns": 127525818000,
+        "stock_observed_ns": 7496153000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "frames": 11,
+      "observed": {
+        "idle_ns": 118521028000,
+        "reading_checks": 47,
+        "standby_checks": 3,
+        "wake_same_frame": true,
+        "page": 2,
+        "bookmarks": 1
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 18
+      },
+      "trial_sha256": "8f285f3041ad9bedc82853ea04cce6fd83b4be8af9cbe2db6fd9cd9de8fdb7e3"
+    }
+  }
+}

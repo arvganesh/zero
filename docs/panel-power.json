@@ -1,0 +1,76 @@
+{
+  "evidence": "matched",
+  "hardware_ready": false,
+  "review_required": true,
+  "route": {
+    "status": "matched",
+    "hardware_ready": false,
+    "sequencing_verified": false,
+    "calibration_verified": false,
+    "waveform_verified": false,
+    "xon_len": 2510,
+    "xon_delay": 500,
+    "vgh_ext": 0,
+    "vghnm_ext": 1500,
+    "i2c": {
+      "bus": 0,
+      "address": 60,
+      "clock_hz": 400000,
+      "chip": "FP9937"
+    },
+    "supply": {
+      "bus": 1,
+      "address": 75,
+      "chip": "BD71828",
+      "regulator": "LDO4",
+      "min_uv": 800000,
+      "max_uv": 3300000,
+      "requested_uv": 3300000
+    },
+    "enable": {
+      "provider": "BD71828",
+      "line": 1,
+      "name": "EPDEN",
+      "flags": 0
+    },
+    "pins": {
+      "uv": 71,
+      "ts": 74,
+      "states": [
+        "default",
+        "disabled"
+      ]
+    },
+    "interrupt": {
+      "provider": "SoC",
+      "pin": 1,
+      "flags": 4,
+      "parent_spi": 86,
+      "parent_flags": 4
+    }
+  },
+  "before_probe": {
+    "xon_delay": 500,
+    "xon_len": 2510,
+    "vgh_ext": 0,
+    "vghnm_ext": 1500,
+    "nightmode_delay": 3010
+  },
+  "during_probe": {
+    "xon_delay": 500,
+    "xon_len": 2500,
+    "vgh_ext": 0,
+    "vghnm_ext": 1500,
+    "nightmode_delay": 3000
+  },
+  "sw_hgd_defaulted": true,
+  "timing_changed": true,
+  "waveform_partition": 2,
+  "selected_path_consistent": true,
+  "waveform_bytes_checked": 0,
+  "power_good_verified": false,
+  "power_off_verified": false,
+  "temperature_verified": false,
+  "driver_match_verified": false,
+  "physical_output_allowed": false
+}

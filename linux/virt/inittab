@@ -1,0 +1,2 @@
+::sysinit:/sbin/check-reader
+::once:/sbin/finish

@@ -1,0 +1,20 @@
+[package]
+name = "inklab-stock"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "inklab-stock"
+path = "main.rs"
+
+[dependencies]
+inklab = { path = "../..", features = ["amaro"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+crc32fast = "1"
+
+[profile.release]
+panic = "abort"
+strip = true

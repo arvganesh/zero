@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Zero · Browser measurements</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto;padding:4%;max-width:42em;background:white;color:black;font:18px/1.3 Georgia,serif}
+header {border-bottom:4px solid;padding-bottom:.5em}
+h1 {font-size:1.6em;line-height:1.1;margin:0}
+h2,header b {font: bold .83em sans-serif;letter-spacing:.08em;text-transform:uppercase}
+h2 {margin:1em 0 .35em;border-top:1px solid;padding-top:.5em}
+header b {display:block;margin-bottom:.4em}
+p {margin:.35em 0}
+table {width:100%;border-collapse:collapse;table-layout:fixed}
+th,td {text-align:left;padding:.1em 0;vertical-align:top;font-weight:normal}
+td,#agent {font-family:monospace;word-wrap:break-word}
+td {text-align:right}
+#agent {font-size:.88em}
+#grid {display:block;width:100%;height:48px;border:0;margin:.4em 0}
+small {display:block;font-size:.88em}
+@media(max-width:480px){body{font-size:16px}}
+</style>
+</head>
+<body>
+<header><b>Zero &nbsp; / &nbsp; Display study</b><h1>Browser measurements</h1></header>
+<noscript>Enable JavaScript to see readings.</noscript>
+<p>Tap anywhere to update the coordinates. Photograph the readings before leaving.</p>
+<h2>01 &nbsp; Screen</h2>
+<table>
+<tr><th>Screen (CSS px)</th><td id="screen">—</td></tr>
+<tr><th>Viewport (CSS px)</th><td id="viewport">—</td></tr>
+<tr><th>Device pixel ratio</th><td id="ratio">—</td></tr>
+<tr><th>Color depth (bits)</th><td id="depth">—</td></tr>
+<tr><th>Screen × ratio (est.)</th><td id="estimate">—</td></tr>
+</table>
+<h2>02 &nbsp; Input</h2>
+<table>
+<tr><th>Max touch points</th><td id="points">—</td></tr>
+<tr><th>Touch event seen</th><td id="seen">No</td></tr>
+<tr><th>Last event</th><td id="event">None</td></tr>
+<tr><th>Client X, Y</th><td id="client">—</td></tr>
+<tr><th>Page X, Y</th><td id="page">—</td></tr>
+</table>
+<h2>03 &nbsp; Browser</h2>
+<table>
+<tr><th>Platform</th><td id="platform">—</td></tr>
+<tr><th>Logical CPUs</th><td id="cpu">—</td></tr>
+<tr><th>Memory (GiB, est.)</th><td id="memory">—</td></tr>
+</table>
+<p id="agent"></p>
+<h2>04 &nbsp; Pixel test</h2>
+<canvas id="grid" height="48" aria-label="One CSS pixel stripes, grid and two pixel stripes">Canvas unavailable</canvas>
+<small>From left to right, 1 px stripes, a 1 px grid and 2 px stripes. Compare at normal zoom. Note merged lines or uneven bands.</small>
+<h2>Interpretation</h2>
+<small>These are browser values. Zoom and scaling can change them. Neither the 1264 × 1680 nor the 1272 × 1696 panel can be confirmed here. Touch coordinates are CSS pixels, not controller readings.</small>
+<script>
+(function () {
+  "use strict";
+  function show(id, value) {
+    document.getElementById(id).textContent = value == null || value === "" ? "Unavailable" : String(value);
+  }
+  function size(w,h) {return w && h ? w + " × " + h : null;}
+  function measure() {
+    var s = window.screen || {}, d = window.devicePixelRatio;
+    show("screen",size(s.width,s.height));
+    show("viewport",size(window.innerWidth,window.innerHeight));
+    show("depth",s.colorDepth);
+    show("ratio",d);
+    show("estimate",d && s.width && s.height ? size(Math.round(s.width*d),Math.round(s.height*d)) : null);
+    var canvas = document.getElementById("grid");
+    if (!canvas.getContext) return;
+    var w = canvas.width = canvas.clientWidth, ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0,0,w,48);
+    ctx.fillStyle = "#000";
+    var part = Math.floor(w/3), x;
+    for (x=0;x<part-4;x+=2) ctx.fillRect(x,0,1,48);
+    for (x=part+4;x<2*part-4;x+=4) ctx.fillRect(x,0,1,48);
+    for (x=0;x<48;x+=4) ctx.fillRect(part+4,x,part-8,1);
+    for (x=2*part+4;x<w;x+=4) ctx.fillRect(x,0,2,48);
+  }
+  show("agent",navigator.userAgent);
+  show("points",navigator.maxTouchPoints);
+  show("platform",navigator.platform);
+  show("cpu",navigator.hardwareConcurrency);
+  show("memory",navigator.deviceMemory);
+  var lastTouch = 0;
+  function record(e) {
+    var point = e, now = new Date().getTime();
+    if (e.type === "touchstart") {
+      lastTouch = now;
+      show("seen","Yes");
+      point = e.touches[0] || e.changedTouches[0];
+    } else if (now - lastTouch < 1000) return;
+    if (!point) return;
+    show("event",e.type);
+    show("client",point.clientX + ", " + point.clientY);
+    show("page",point.pageX + ", " + point.pageY);
+  }
+  document.addEventListener("touchstart",record,false);
+  document.addEventListener("click",record,false);
+  window.addEventListener("resize",measure,false);
+  measure();
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+[ -c /dev/null ]
+[ -d /sys/class ]
+[ "$(cat /proc/1/comm)" = init ] || [ "$(cat /proc/1/comm)" = busybox ]
+for fs in 'proc /proc' 'sysfs /sys' 'devtmpfs /dev' 'tmpfs /run' 'tmpfs /tmp'; do
+    grep -q "^$fs " /proc/mounts
+done
+echo 'ZERO mounts ready'
+if [ -x /bin/zero ]; then
+    exec /bin/zero
+fi
+if grep -qw zero.fail_reader /proc/cmdline; then
+    echo 'ZERO injecting reader failure'
+    exec /bin/reader --png 0 /tmp/invalid.png
+fi
+/bin/reader
+echo 'ZERO reader exited cleanly'

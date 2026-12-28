@@ -1,0 +1,41 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "recovery": "unverified",
+  "temporary_boot": "unverified",
+  "verified_backup_bytes": 0,
+  "host_rebuilt": true,
+  "firmware": "5.20.3",
+  "user_area_bytes": 15758000128,
+  "saved_p1_bytes": 13631488,
+  "fit_bytes": 10658807,
+  "original_removed_before_test": true,
+  "damaged_tail_rejected": true,
+  "whole_readback_matched_before_boot": true,
+  "failure": {
+    "header_rejected": true,
+    "kernel_sector_reads": 1,
+    "guest_writes": 0,
+    "linux_entry_observed": false,
+    "user_mount_observed": false
+  },
+  "restored": {
+    "linux": "5.15.41-lab126",
+    "partitions": 10,
+    "init_started": true,
+    "dm0_mounted": true,
+    "loop_sectors": 23879631,
+    "user_store": "mounted",
+    "reservation_warning": true,
+    "waveform_warning": true,
+    "kernel_read_bytes": 10658807,
+    "stock_arm32_entry": true,
+    "p8_read_after_entry": true,
+    "p10_header_read": true,
+    "overlay_write_partitions": [
+      10
+    ],
+    "base_unchanged": true
+  }
+}

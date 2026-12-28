@@ -1,0 +1,6 @@
+metric,micro_us,uni_us,paired_saving_us,lowest_us,highest_us,faster_pairs
+Median page wait,23.008,6.0,17.008,17.008,18.0,6
+95th percentile wait,55.496,22.496,30.488,19.008,78.0,6
+Mean work per turn,136.5935,117.241,19.636,18.146,21.663,6
+Display handoff,23.933,6.0645,17.8745,17.166,17.908,6
+Random jump median,152.0,127.0,25.0,22.0,26.0,6

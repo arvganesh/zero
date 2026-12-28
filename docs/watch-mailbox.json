@@ -1,0 +1,15 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "attached_drives": 0,
+  "disabled_preserved_memory": true,
+  "stale_cleared_on_start": true,
+  "valid_accepted": true,
+  "missing_expired": true,
+  "previous_attempt_expired": true,
+  "single_bit_errors_expired": 256,
+  "virtual_interval_ns": 20000000,
+  "repeated_expirations": 0,
+  "instances": 260
+}

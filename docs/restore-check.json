@@ -1,0 +1,283 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "stale_sector_bytes": 512,
+  "stale_file_changed": true,
+  "corrected_file_matched": true,
+  "both_filesystem_checks_passed": true,
+  "stale": {
+    "comparison": "different",
+    "compared_bytes": 15766388736,
+    "user_area_bytes": 15758000128,
+    "boot_area_bytes": 8388608,
+    "complete_user_area": true,
+    "different_regions": [
+      "p10 userdata"
+    ],
+    "boot_profiles": {
+      "before": {
+        "status": "review",
+        "reference": "5.20.3",
+        "components": {
+          "bl2": "different",
+          "u_boot": "different",
+          "tee": "different",
+          "quickboot": "different"
+        },
+        "boot0_padding": "unexpected",
+        "boot1_prefix": "other",
+        "boot_pair_reversed": false,
+        "warnings": [
+          "BL2 differs from the archive",
+          "U-Boot differs from the archive",
+          "TEE differs from the archive",
+          "QuickBoot differs from the archive",
+          "Unexpected boot0 padding"
+        ],
+        "firmware_version_verified": false,
+        "payload_validity_verified": false,
+        "recovery": "unverified",
+        "hardware_ready": false
+      },
+      "readback": {
+        "status": "review",
+        "reference": "5.20.3",
+        "components": {
+          "bl2": "different",
+          "u_boot": "different",
+          "tee": "different",
+          "quickboot": "different"
+        },
+        "boot0_padding": "unexpected",
+        "boot1_prefix": "other",
+        "boot_pair_reversed": false,
+        "warnings": [
+          "BL2 differs from the archive",
+          "U-Boot differs from the archive",
+          "TEE differs from the archive",
+          "QuickBoot differs from the archive",
+          "Unexpected boot0 padding"
+        ],
+        "firmware_version_verified": false,
+        "payload_validity_verified": false,
+        "recovery": "unverified",
+        "hardware_ready": false
+      }
+    },
+    "boot_pair_reversed": false,
+    "content_warnings": {
+      "before": [
+        "generated test disk identifier",
+        "kernel differs from archived AO5 format",
+        "BL2 differs from the archive",
+        "U-Boot differs from the archive",
+        "TEE differs from the archive",
+        "QuickBoot differs from the archive",
+        "Unexpected boot0 padding"
+      ],
+      "readback": [
+        "generated test disk identifier",
+        "kernel differs from archived AO5 format",
+        "BL2 differs from the archive",
+        "U-Boot differs from the archive",
+        "TEE differs from the archive",
+        "QuickBoot differs from the archive",
+        "Unexpected boot0 padding"
+      ]
+    },
+    "gpt": "both checked",
+    "receipts": "all checked",
+    "known_fixture_detected": true,
+    "review_required": true,
+    "scope": "boot0-boot1-and-user-area",
+    "origin": "unverified",
+    "independent_readback_verified": false,
+    "payload_validity_verified": false,
+    "recovery": "unverified",
+    "hardware_ready": false
+  },
+  "swapped": {
+    "comparison": "different",
+    "compared_bytes": 15766388736,
+    "user_area_bytes": 15758000128,
+    "boot_area_bytes": 8388608,
+    "complete_user_area": true,
+    "different_regions": [
+      "boot0",
+      "boot1"
+    ],
+    "boot_profiles": {
+      "before": {
+        "status": "review",
+        "reference": "5.20.3",
+        "components": {
+          "bl2": "different",
+          "u_boot": "different",
+          "tee": "different",
+          "quickboot": "different"
+        },
+        "boot0_padding": "unexpected",
+        "boot1_prefix": "other",
+        "boot_pair_reversed": false,
+        "warnings": [
+          "BL2 differs from the archive",
+          "U-Boot differs from the archive",
+          "TEE differs from the archive",
+          "QuickBoot differs from the archive",
+          "Unexpected boot0 padding"
+        ],
+        "firmware_version_verified": false,
+        "payload_validity_verified": false,
+        "recovery": "unverified",
+        "hardware_ready": false
+      },
+      "readback": {
+        "status": "review",
+        "reference": "5.20.3",
+        "components": {
+          "bl2": "different",
+          "u_boot": "different",
+          "tee": "different",
+          "quickboot": "different"
+        },
+        "boot0_padding": "unexpected",
+        "boot1_prefix": "other",
+        "boot_pair_reversed": false,
+        "warnings": [
+          "BL2 differs from the archive",
+          "U-Boot differs from the archive",
+          "TEE differs from the archive",
+          "QuickBoot differs from the archive",
+          "Unexpected boot0 padding"
+        ],
+        "firmware_version_verified": false,
+        "payload_validity_verified": false,
+        "recovery": "unverified",
+        "hardware_ready": false
+      }
+    },
+    "boot_pair_reversed": true,
+    "content_warnings": {
+      "before": [
+        "generated test disk identifier",
+        "kernel differs from archived AO5 format",
+        "BL2 differs from the archive",
+        "U-Boot differs from the archive",
+        "TEE differs from the archive",
+        "QuickBoot differs from the archive",
+        "Unexpected boot0 padding"
+      ],
+      "readback": [
+        "generated test disk identifier",
+        "kernel differs from archived AO5 format",
+        "BL2 differs from the archive",
+        "U-Boot differs from the archive",
+        "TEE differs from the archive",
+        "QuickBoot differs from the archive",
+        "Unexpected boot0 padding"
+      ]
+    },
+    "gpt": "both checked",
+    "receipts": "all checked",
+    "known_fixture_detected": true,
+    "review_required": true,
+    "scope": "boot0-boot1-and-user-area",
+    "origin": "unverified",
+    "independent_readback_verified": false,
+    "payload_validity_verified": false,
+    "recovery": "unverified",
+    "hardware_ready": false
+  },
+  "corrected": {
+    "comparison": "matched",
+    "compared_bytes": 15766388736,
+    "user_area_bytes": 15758000128,
+    "boot_area_bytes": 8388608,
+    "complete_user_area": true,
+    "different_regions": [],
+    "boot_profiles": {
+      "before": {
+        "status": "review",
+        "reference": "5.20.3",
+        "components": {
+          "bl2": "different",
+          "u_boot": "different",
+          "tee": "different",
+          "quickboot": "different"
+        },
+        "boot0_padding": "unexpected",
+        "boot1_prefix": "other",
+        "boot_pair_reversed": false,
+        "warnings": [
+          "BL2 differs from the archive",
+          "U-Boot differs from the archive",
+          "TEE differs from the archive",
+          "QuickBoot differs from the archive",
+          "Unexpected boot0 padding"
+        ],
+        "firmware_version_verified": false,
+        "payload_validity_verified": false,
+        "recovery": "unverified",
+        "hardware_ready": false
+      },
+      "readback": {
+        "status": "review",
+        "reference": "5.20.3",
+        "components": {
+          "bl2": "different",
+          "u_boot": "different",
+          "tee": "different",
+          "quickboot": "different"
+        },
+        "boot0_padding": "unexpected",
+        "boot1_prefix": "other",
+        "boot_pair_reversed": false,
+        "warnings": [
+          "BL2 differs from the archive",
+          "U-Boot differs from the archive",
+          "TEE differs from the archive",
+          "QuickBoot differs from the archive",
+          "Unexpected boot0 padding"
+        ],
+        "firmware_version_verified": false,
+        "payload_validity_verified": false,
+        "recovery": "unverified",
+        "hardware_ready": false
+      }
+    },
+    "boot_pair_reversed": false,
+    "content_warnings": {
+      "before": [
+        "generated test disk identifier",
+        "kernel differs from archived AO5 format",
+        "BL2 differs from the archive",
+        "U-Boot differs from the archive",
+        "TEE differs from the archive",
+        "QuickBoot differs from the archive",
+        "Unexpected boot0 padding"
+      ],
+      "readback": [
+        "generated test disk identifier",
+        "kernel differs from archived AO5 format",
+        "BL2 differs from the archive",
+        "U-Boot differs from the archive",
+        "TEE differs from the archive",
+        "QuickBoot differs from the archive",
+        "Unexpected boot0 padding"
+      ]
+    },
+    "gpt": "both checked",
+    "receipts": "all checked",
+    "known_fixture_detected": true,
+    "review_required": true,
+    "scope": "boot0-boot1-and-user-area",
+    "origin": "unverified",
+    "independent_readback_verified": false,
+    "payload_validity_verified": false,
+    "recovery": "unverified",
+    "hardware_ready": false
+  },
+  "verified_backup_bytes": 0,
+  "recovery": "unverified",
+  "hardware_ready": false
+}

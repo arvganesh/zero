@@ -1,0 +1,206 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "verified_backup_bytes": 0,
+  "temporary_boot": "unverified",
+  "recovery": "unverified",
+  "physical_power_loss_verified": false,
+  "transaction_replay_verified": false,
+  "firmware": "5.20.3",
+  "profile": "sim-stock-return",
+  "reader_sha256": "a8488ba381f439cf42d3a372d8c60e35596b824303bff5e6a613dd433d75f356",
+  "user_area_bytes": 15758000128,
+  "cases": {
+    "user_mount": {
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 22
+      },
+      "first": {
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": false,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": false,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": false,
+        "base_unchanged": true
+      },
+      "second": {
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "base_unchanged": true
+      },
+      "writes": [
+        1,
+        8
+      ],
+      "write_bytes": [
+        4096,
+        36864
+      ],
+      "superblock_writes": [
+        1,
+        2
+      ],
+      "journal_header_reads": [
+        1,
+        1
+      ],
+      "journal_header_writes": [
+        0,
+        3
+      ],
+      "host_inspection_reads": 6,
+      "host_inspection_bytes": 24576,
+      "frames": 14,
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "guest_resets": 1,
+      "host_resets": 1,
+      "same_overlay": true,
+      "initial_journal_clean": true,
+      "recovery_completed": [
+        false,
+        true
+      ],
+      "recovery_flags": [
+        true,
+        true,
+        false
+      ],
+      "same_header_across_reset": true,
+      "sample_block_unchanged": true,
+      "menu_after_init": [
+        true,
+        true
+      ]
+    },
+    "system_mount": {
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 22
+      },
+      "first": {
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "base_unchanged": true
+      },
+      "second": {
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "base_unchanged": true
+      },
+      "writes": [
+        9,
+        2
+      ],
+      "write_bytes": [
+        36864,
+        8192
+      ],
+      "superblock_writes": [
+        2,
+        2
+      ],
+      "journal_header_reads": [
+        1,
+        1
+      ],
+      "journal_header_writes": [
+        3,
+        0
+      ],
+      "host_inspection_reads": 6,
+      "host_inspection_bytes": 24576,
+      "frames": 14,
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "guest_resets": 1,
+      "host_resets": 1,
+      "same_overlay": true,
+      "initial_journal_clean": true,
+      "recovery_completed": [
+        false,
+        false
+      ],
+      "recovery_flags": [
+        false,
+        false,
+        false
+      ],
+      "same_header_across_reset": true,
+      "sample_block_unchanged": true,
+      "menu_after_init": [
+        true,
+        true
+      ]
+    }
+  },
+  "menu": {
+    "init_link": "/bin/recovery-util",
+    "prompt_in_initrd": true,
+    "requires_running_linux": true,
+    "independent_restore_verified": false
+  }
+}

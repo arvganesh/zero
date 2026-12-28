@@ -1,0 +1,6 @@
+#!/bin/sh
+# Opt-in input stress profile for amaro.py. Preserve the normal launcher.
+set -eu
+here=$(CDPATH= cd "$(dirname "$0")" && pwd)
+exec "${ZERO_QEMU_BINARY:-$here/qemu-system-aarch64}" \
+    -global "amaro-touch.input-delay-ms=${ZERO_TOUCH_DELAY_MS:-8000}" "$@"

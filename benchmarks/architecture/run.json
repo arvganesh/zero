@@ -1,0 +1,52 @@
+{
+  "pairs": 6,
+  "utc": "2026-12-25T20:45:22.521812+00:00",
+  "qemu": "QEMU emulator version 10.0.0",
+  "rust": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+  "machine": [
+    "-machine",
+    "virt",
+    "-cpu",
+    "cortex-a72",
+    "-accel",
+    "tcg",
+    "-smp",
+    "1",
+    "-m",
+    "128M",
+    "-nographic",
+    "-nic",
+    "none",
+    "-monitor",
+    "none",
+    "-no-reboot"
+  ],
+  "elf_bytes": {
+    "micro": 131424,
+    "uni": 131424
+  },
+  "source": {
+    ".cargo/config.toml": "9b2c33276da80271a532bce3b4cd48c0e77b40b5ce7ba339242091ff7e234ef4",
+    "benchmarks/pre-reader/Cargo.lock": "a155892c9ead3b7444153af6d07f6e5e2aae45c447c8754ee665c3d2b67ac809",
+    "benchmarks/pre-reader/Cargo.toml": "c3240118b8bed07bb708e85b9755f2353083112346b05b09b97314e40e66a9e3",
+    "compare_arch.py": "b255c35e9461eee3e056fa3b7635dcf8a81ad1d1a1f6439464d4ff11fbddb795",
+    "kernel.ld": "6b4bca04b9ddcfe89ce6ba62f3b47d6c1c5622f1e734f0b0861303625a525c1b",
+    "run.py": "89aa5ff5eeaa4dcf56a69650726c42e7fe7e3b3f8691e5760b48ee76496bbf56",
+    "src/bench.rs": "5bb60b3b1755822a046f2fc917f96900ab48d4eea726edef5bd0a48c496f9433",
+    "src/bin/linux.rs": "e038145a6f85dc3a9c55c38ddb281671303a26057330310f80897e8a70939009",
+    "src/bin/mailbox.rs": "317f03efa3a071dac2031d8d626a131c6a22396c8738ab31732393713e93398b",
+    "src/bin/micro.rs": "5fff87a6f140cb87ea0192239b560d9dbc2e89082caec7f698fbaecfbb43dfd6",
+    "src/bin/preview.rs": "fee1109adf15e3e8622cf96e476f3605364d252ce9a932e3d5789b824f5952bf",
+    "src/bin/switch.S": "d9033c33422ffde285a283820dd6e5fbe4600f06b6b6147f2965f93fb4111ccd",
+    "src/cache.rs": "a12eeab5781d729fdb214a99d800f85b48d3bb440a0d40946eb7a38e9e6af056",
+    "src/lib.rs": "7e692e330d24205dfcdb4cf1fd6d34eff6298dedb7aea7057b292fd7cf214446",
+    "benchmarks/pre-reader/src/packed.rs": "2818cc8f9dc8ce7b232b50757c0873e04e32549c783eab61b49a84b9bf7a313f",
+    "src/wasm.rs": "33f960c16c25a91045f319b968d29d883690bf47241b31e75b6ba7dba1a4419a",
+    "uni/Cargo.lock": "1011a8f9b91972daed88f8295c9ad8ff08f143d8bd94bf5ab7bbd0cf39e12853",
+    "uni/Cargo.toml": "a9f1f18588a50ef58877eacd800bd07c03529fc74a61a6f07476603ab0461d14",
+    "uni/build.rs": "8f3dfac87a7a282ef61b6a24b5f120b91b9162c54343fbc19868fa0d2e46761a",
+    "uni/kernel.ld": "a923fe0cf21cd41636c8c235e45e4a00346dd8e85bbcbde3282867479e79054a",
+    "uni/src/boot.S": "34e10d3e5aa9f9fb6e890f11d9e17e00c06a3c0cbf633cfe0745477dde813eb7",
+    "uni/src/main.rs": "5639d1422abd5658e8e7e0132067202f9dd1f896882c8cfd203a084b11c5935e"
+  }
+}

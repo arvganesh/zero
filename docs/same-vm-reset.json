@@ -1,0 +1,137 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "recovery": "unverified",
+  "temporary_boot": "unverified",
+  "verified_backup_bytes": 0,
+  "firmware": "5.20.3",
+  "user_area_bytes": 15758000128,
+  "reader_sha256": "f85f47a979568c85a12bb29964a7f6bd67a6542b923583a5267221b891aa88b9",
+  "reset": "host-qmp-system-reset",
+  "fresh_vm_between_stages": false,
+  "automatic_fallback_verified": false,
+  "cases": {
+    "refused": {
+      "zero": {
+        "rejection": 7,
+        "writable_image_unchanged": true,
+        "io": {
+          "snapshot_setup_writes": 2,
+          "guest_block_reads": 0,
+          "guest_block_writes": 0,
+          "msdc_mmio": 0,
+          "hardware_ready": false
+        },
+        "trial_sha256": "f85f47a979568c85a12bb29964a7f6bd67a6542b923583a5267221b891aa88b9"
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "same_overlay": true,
+      "host_resets": 1,
+      "reset_pc": 1073745920,
+      "first_bank_restored": true,
+      "firmware_unchanged": true,
+      "panel_retained": true,
+      "writebacks_after_reset": 0
+    },
+    "stalled": {
+      "zero": {
+        "stall_pc": 1174437888,
+        "running_samples": 3,
+        "writable_image_unchanged": true,
+        "io": {
+          "snapshot_setup_writes": 2,
+          "guest_block_reads": 0,
+          "guest_block_writes": 0,
+          "msdc_mmio": 0,
+          "hardware_ready": false
+        },
+        "trial_sha256": "fdc220b2fd74ce34112e564b1bfea2830ba8d006a6243b2a350ef6a034e2529c"
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "same_overlay": true,
+      "host_resets": 1,
+      "reset_pc": 1073745920,
+      "first_bank_restored": true,
+      "firmware_unchanged": true,
+      "panel_retained": true,
+      "writebacks_after_reset": 0
+    },
+    "reading": {
+      "zero": {
+        "frames": 7,
+        "last_page": 2,
+        "marks": 1,
+        "wake_matched": true,
+        "io": {
+          "snapshot_setup_writes": 2,
+          "guest_block_reads": 0,
+          "guest_block_writes": 0,
+          "msdc_mmio": 0,
+          "hardware_ready": false,
+          "touch_transfers": 10
+        },
+        "trial_sha256": "f85f47a979568c85a12bb29964a7f6bd67a6542b923583a5267221b891aa88b9"
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "same_overlay": true,
+      "host_resets": 1,
+      "reset_pc": 1073745920,
+      "first_bank_restored": true,
+      "firmware_unchanged": true,
+      "panel_retained": true,
+      "writebacks_after_reset": 0
+    }
+  }
+}

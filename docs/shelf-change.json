@@ -1,0 +1,135 @@
+{
+  "simulation": "passed",
+  "hardware_ready": false,
+  "physical_recovery_verified": false,
+  "reader_sha256": "7e824000dcdcd1437a9b766bb10fa238a1ad5a5b34a631b8ba0627929495bc61",
+  "cold_boots": 4,
+  "mmc_events": 0,
+  "profile_bytes": 33280,
+  "summary": {
+    "matched": 1,
+    "new": 1,
+    "omitted": 1,
+    "saved": 1,
+    "bookmarks": 1,
+    "discarded_slots": 0,
+    "light_settings": false,
+    "published": true
+  },
+  "panels": {
+    "marked": "6a980acadf9bf3db5ab9f798c024bbfd6dff0ee8230087e2091bc95ae40e308e",
+    "plain": "d7b58d43606eab8292d5a2f164d2307b1a4f6e0023c42a86780282ce52b4c79c",
+    "new-first": "0604dbd97106c1409b68cf42e41b431e09b29d39156ecf31ac6a19b3996ac5c6",
+    "removed": "6933e5f11a45c61f6c855f436693a86cb6ad1065069b0ace460d5bf564211e32",
+    "standby": "a92476e5f244f4ff0f59c9eda3fa51d159d5f6952f786d0837a8fd59ab385a98"
+  },
+  "cases": {
+    "original": {
+      "initial": [
+        0,
+        0
+      ],
+      "final": [
+        3,
+        2
+      ],
+      "before": "d203f357cd4da360df3cf7bf1f0fbab458b82d678263a1663a431f9d64cf2d95",
+      "after": "791b89bd06fec820923ee57c15ac5ef18c4f1786ce93d2189a48a72120207a24",
+      "frames": [
+        "original-home",
+        "old-first",
+        "plain",
+        "marked",
+        "original-library",
+        "original-book",
+        "removed-first",
+        "removed"
+      ],
+      "slots": [
+        0,
+        1,
+        0,
+        2,
+        3
+      ],
+      "reads": 24,
+      "writes": 5,
+      "flushes": 5
+    },
+    "changed": {
+      "initial": [
+        0,
+        3
+      ],
+      "final": [
+        1,
+        4
+      ],
+      "before": "11ae24111b98740cf297519ac8f60b3d2ff12334cdc1359d84b2609b7a379cd1",
+      "after": "051340722026ed77b651da5ef93bdb9c6df6604b77d6b9f3440e6e8f24d058af",
+      "frames": [
+        "changed-home",
+        "new-first",
+        "changed-library",
+        "changed-book",
+        "marked",
+        "standby",
+        "marked",
+        "plain"
+      ],
+      "slots": [
+        0,
+        3
+      ],
+      "reads": 12,
+      "writes": 2,
+      "flushes": 2
+    },
+    "reopen": {
+      "initial": [
+        1,
+        4
+      ],
+      "final": [
+        1,
+        4
+      ],
+      "before": "051340722026ed77b651da5ef93bdb9c6df6604b77d6b9f3440e6e8f24d058af",
+      "after": "051340722026ed77b651da5ef93bdb9c6df6604b77d6b9f3440e6e8f24d058af",
+      "frames": [
+        "reopen-home",
+        "new-first",
+        "reopen-library",
+        "reopen-book",
+        "plain"
+      ],
+      "slots": [],
+      "reads": 4,
+      "writes": 0,
+      "flushes": 0
+    },
+    "rollback": {
+      "initial": [
+        3,
+        2
+      ],
+      "final": [
+        3,
+        2
+      ],
+      "before": "791b89bd06fec820923ee57c15ac5ef18c4f1786ce93d2189a48a72120207a24",
+      "after": "791b89bd06fec820923ee57c15ac5ef18c4f1786ce93d2189a48a72120207a24",
+      "frames": [
+        "rollback-home",
+        "marked",
+        "rollback-library",
+        "rollback-book",
+        "removed"
+      ],
+      "slots": [],
+      "reads": 4,
+      "writes": 0,
+      "flushes": 0
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "frames": [
+    "bcc5b03f5400a53b7968f03d52017c8493e6511eab4af9eb6dac58d702e7682b",
+    "d58f4276148524ab6ddcf6e20807a421be6dd8b6c550bb74f5c9aee00dbdfdeb",
+    "a3ecf20ce9553173a606d8a36c02b58f1372a2fb6f786988dfb51b62eb6fc900",
+    "d58f4276148524ab6ddcf6e20807a421be6dd8b6c550bb74f5c9aee00dbdfdeb",
+    "a3ecf20ce9553173a606d8a36c02b58f1372a2fb6f786988dfb51b62eb6fc900",
+    "d58f4276148524ab6ddcf6e20807a421be6dd8b6c550bb74f5c9aee00dbdfdeb",
+    "45a9646a591efcb4c3492dfd2bd9643193142ce49896bc73a491b45d84525a96"
+  ],
+  "normal_ns": 305908000,
+  "recent_ns": 3016693000,
+  "admission": {
+    "rejected": {
+      "controller": 7,
+      "window": 7,
+      "regmap": 7,
+      "provider": 7,
+      "pin": 7,
+      "flags": 7,
+      "mux": 7,
+      "group": 7,
+      "driver": 7,
+      "polarity": 7
+    },
+    "mmio_events": 0,
+    "writable_image_unchanged": true
+  },
+  "route": {
+    "gpio_writes": 0,
+    "hall_interrupts": 6,
+    "touch_reports": 4,
+    "shared_waits": 19
+  },
+  "simulation": "passed",
+  "profile": "sim-lid",
+  "synthetic": true,
+  "hardware_ready": false,
+  "recovery": "unverified",
+  "temporary_boot": "unverified",
+  "physical_wake_verified": false,
+  "mmc_events": 0,
+  "reader_sha256": "2ffc6722b7aa24fe03a5b54d68fd421a1f4967509a2db9108b39cb7afeaba3d4"
+}

@@ -1,0 +1,69 @@
+[package]
+name = "inklab"
+version = "0.1.0"
+edition = "2024"
+autobins = false
+
+[[bin]]
+name = "micro"
+path = "src/bin/micro.rs"
+test = false
+
+[[bin]]
+name = "linux"
+path = "src/bin/linux.rs"
+test = false
+
+[[bin]]
+name = "preview"
+path = "src/bin/preview.rs"
+test = false
+
+[dependencies]
+font8x8 = { version = "0.3", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace]
+members = ["reader"]
+default-members = [".", "reader"]
+exclude = ["panel", "uni"]
+resolver = "3"
+
+[workspace.dependencies]
+rbook = { version = "0.7.13", default-features = false }
+# Reserved for the shaping stage. The fixed bitmap reader does not link it.
+cosmic-text = "0.19"
+
+[features]
+amaro = []
+amaro-reader = ["amaro"]
+amaro-book = ["amaro-reader"]
+ao5-inspect = ["amaro-book"]
+bellatrix-mdp = ["amaro-book"]
+bellatrix-power = ["ram-shelf", "bellatrix-mdp"]
+bellatrix-usb = ["ram-shelf", "bellatrix-mdp"]
+bellatrix-reader = ["bellatrix-usb", "bellatrix-power"]
+bellatrix-cable = ["bellatrix-reader"]
+ko-service = ["reading-room"]
+reading-room = ["amaro-book"]
+ram-shelf = ["reading-room"]
+amaro-iova = ["ram-shelf"]
+high-ram = ["ram-shelf"]
+sim-lid = ["high-ram", "bellatrix-mdp"]
+sim-journal = ["high-ram"]
+sim-read-only = ["high-ram"]
+sim-stock-return = ["high-ram", "bellatrix-mdp"]
+sim-boot-watch = ["sim-stock-return"]
+sim-toprgu = ["sim-stock-return"]
+sim-live-watch = ["sim-boot-watch"]
+sim-live-journal = ["sim-live-watch", "sim-journal"]
+sim-live-power = ["sim-live-journal", "bellatrix-power"]
+kernel-check = ["amaro-reader"]

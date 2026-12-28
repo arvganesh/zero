@@ -1,0 +1,16 @@
+QEMU virt cortex-a53 aarch64-unknown-none
+CHECK 1264x1680 pitch=1280 full fnv32=c5e6bec8
+CHECK 1264x1680 pitch=1280 partial fnv32=d8c70e40
+CHECK 1272x1696 pitch=1280 full fnv32=c64ef895
+CHECK 1272x1696 pitch=1280 partial fnv32=62954dd9
+CHECK touch 1264x1680 synthetic rotations=4 samples=36
+CHECK touch 1272x1696 synthetic rotations=4 samples=36
+PASS panel bits=64
+QEMU virt cortex-a15 armv7a-none-eabi
+CHECK 1264x1680 pitch=1280 full fnv32=c5e6bec8
+CHECK 1264x1680 pitch=1280 partial fnv32=d8c70e40
+CHECK 1272x1696 pitch=1280 full fnv32=c64ef895
+CHECK 1272x1696 pitch=1280 partial fnv32=62954dd9
+CHECK touch 1264x1680 synthetic rotations=4 samples=36
+CHECK touch 1272x1696 synthetic rotations=4 samples=36
+PASS panel bits=32

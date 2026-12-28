@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="703" viewBox="0 0 1100 703" role="img" aria-labelledby="t d">
+<title id="t">Two isolated tasks versus one address space</title>
+<desc id="d">QEMU mixed-trace results in microseconds. Each pair of bars uses a separate scale.</desc>
+<rect width="1100" height="703" fill="#f8f8f2"/>
+<g font-family="Arial, sans-serif" fill="#1e332c">
+<text x="42" y="46" font-size="14" font-weight="700" letter-spacing="2" fill="#18614f">INKLAB   /   ARM64   /   QEMU</text>
+<text x="42" y="94" font-size="40" font-family="Georgia, serif">One address space or two tasks?</text>
+<text x="42" y="128" font-size="17" >6 boot pairs   ·   Smart cache   ·   7 packed pages   ·   Mixed reading except final row   ·   Lower is faster</text>
+<rect x="42" y="162" width="16" height="16" rx="3" fill="#19644f"/>
+<text x="66" y="175" font-size="16" >Microkernel</text>
+<rect x="232" y="162" width="16" height="16" rx="3" fill="#ac4c28"/>
+<text x="256" y="175" font-size="16" >Single address space</text>
+<text x="881" y="175" font-size="16" font-weight="bold">Pairs won by direct</text>
+<path d="M42 205 H1056" stroke="#d5ddd4"/>
+<text x="42" y="252" font-size="18" font-weight="bold">Median page wait</text>
+<rect x="270" y="221" rx="4" width="470.00" height="19" fill="#19644f"/>
+<text x="752.0" y="236" font-size="16" >23.0 µs</text>
+<rect x="270" y="248" rx="4" width="122.57" height="19" fill="#ac4c28"/>
+<text x="404.56606397774686" y="263" font-size="16" >6.0 µs</text>
+<text x="935" y="252" font-size="19" >6 / 6</text>
+<path d="M42 287 H1056" stroke="#d5ddd4"/>
+<text x="42" y="334" font-size="18" font-weight="bold">95th percentile wait</text>
+<rect x="270" y="303" rx="4" width="470.00" height="19" fill="#19644f"/>
+<text x="752.0" y="318" font-size="16" >55.5 µs</text>
+<rect x="270" y="330" rx="4" width="190.52" height="19" fill="#ac4c28"/>
+<text x="472.5203978665129" y="345" font-size="16" >22.5 µs</text>
+<text x="935" y="334" font-size="19" >6 / 6</text>
+<path d="M42 369 H1056" stroke="#d5ddd4"/>
+<text x="42" y="416" font-size="18" font-weight="bold">Mean work per turn</text>
+<rect x="270" y="385" rx="4" width="470.00" height="19" fill="#19644f"/>
+<text x="752.0" y="400" font-size="16" >136.6 µs</text>
+<rect x="270" y="412" rx="4" width="403.41" height="19" fill="#ac4c28"/>
+<text x="685.4106308133256" y="427" font-size="16" >117.2 µs</text>
+<text x="935" y="416" font-size="19" >6 / 6</text>
+<path d="M42 451 H1056" stroke="#d5ddd4"/>
+<text x="42" y="498" font-size="18" font-weight="bold">Display handoff</text>
+<rect x="270" y="467" rx="4" width="470.00" height="19" fill="#19644f"/>
+<text x="752.0" y="482" font-size="16" >23.9 µs</text>
+<rect x="270" y="494" rx="4" width="119.10" height="19" fill="#ac4c28"/>
+<text x="401.0956002172732" y="509" font-size="16" >6.1 µs</text>
+<text x="935" y="498" font-size="19" >6 / 6</text>
+<path d="M42 533 H1056" stroke="#d5ddd4"/>
+<text x="42" y="580" font-size="18" font-weight="bold">Random jump median</text>
+<rect x="270" y="549" rx="4" width="470.00" height="19" fill="#19644f"/>
+<text x="752.0" y="564" font-size="16" >152.0 µs</text>
+<rect x="270" y="576" rx="4" width="392.70" height="19" fill="#ac4c28"/>
+<text x="674.6973684210527" y="591" font-size="16" >127.0 µs</text>
+<text x="935" y="580" font-size="19" >6 / 6</text>
+<text x="42" y="643" font-size="16" >Each row has its own scale. Values are medians across boots. Handoff includes reading samples from a page.</text>
+<text x="42" y="671" font-size="16" >The guest uses a synthetic display. These times exclude E Ink refresh, input, storage and energy use.</text>
+</g></svg>

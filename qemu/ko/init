@@ -1,0 +1,16 @@
+#!/bin/sh
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec >/dev/kmsg 2>&1
+date -u -s "@$(cat /epoch)"
+[ -d /dict ] && export STARDICT_DATA_DIR=/dict
+cd /app
+export HOME=/root LD_LIBRARY_PATH=/app/libs:/lib SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
+export EMULATE_BW_SCREEN=1 EMULATE_BB_TYPE=BB8
+while true; do
+    ./luajit inklab.lua
+    sleep 1
+done

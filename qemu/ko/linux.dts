@@ -1,0 +1,38 @@
+/dts-v1/;
+/ {
+    #address-cells = <2>;
+    #size-cells = <2>;
+    compatible = "inklab,reader-service";
+    interrupt-parent = <&gic>;
+    chosen {
+        bootargs = "quiet rdinit=/init panic=-1";
+        linux,initrd-start = <0 0x68000000>;
+        linux,initrd-end = <0 0x68000000>;
+    };
+    memory@60000000 { device_type = "memory"; reg = <0 0x60000000 0 0x20000000>; };
+    cpus {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        cpu@1 {
+            device_type = "cpu";
+            compatible = "arm,cortex-a53";
+            reg = <1>;
+            enable-method = "psci";
+        };
+    };
+    psci { compatible = "arm,psci-0.2"; method = "smc"; };
+    gic: interrupt-controller@c000000 {
+        compatible = "arm,gic-v3";
+        #address-cells = <2>;
+        #size-cells = <2>;
+        #interrupt-cells = <3>;
+        interrupt-controller;
+        ranges;
+        reg = <0 0x0c000000 0 0x10000>, <0 0x0c080000 0 0x40000>;
+    };
+    timer {
+        compatible = "arm,armv8-timer";
+        always-on;
+        interrupts = <1 13 4>, <1 14 4>, <1 11 4>, <1 10 4>;
+    };
+};

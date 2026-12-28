@@ -1,0 +1,815 @@
+{
+  "firmware": "5.20.3",
+  "synthetic": true,
+  "hardware_ready": false,
+  "recovery": "unverified",
+  "temporary_boot": "unverified",
+  "verified_backup_bytes": 0,
+  "home_verified": false,
+  "comparison_stock_only": true,
+  "legacy": {
+    "control": {
+      "neighbor": {
+        "inode": 29620,
+        "word": 1048600,
+        "length": 24,
+        "name_length": 16,
+        "in_ram": true
+      },
+      "first": {
+        "inode": 29620,
+        "word": 1048600,
+        "length": 0,
+        "name_length": 0,
+        "in_ram": false
+      },
+      "cpu_stopped": true,
+      "rejected": 2
+    },
+    "early": [
+      {
+        "commands": 451,
+        "pending_bytes_at_pause": 0,
+        "segments": 923,
+        "bytes": 12567552,
+        "page_zero": [
+          298376
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 453,
+        "pending_bytes_at_pause": 0,
+        "segments": 880,
+        "bytes": 12575744,
+        "page_zero": [
+          314500
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 110,
+        "pending_bytes_at_pause": 0,
+        "segments": 375,
+        "bytes": 6603776,
+        "page_zero": [
+          314939
+        ],
+        "rejected_fields": [
+          {
+            "block": 314939,
+            "offset": 208,
+            "width": 2,
+            "directory_value": 24,
+            "count": 6
+          },
+          {
+            "block": 314939,
+            "offset": 210,
+            "width": 1,
+            "directory_value": 15,
+            "count": 6
+          }
+        ],
+        "other_rejections": 81,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "guest failure",
+        "loader_failure": true,
+        "kernel_panic": true
+      },
+      {
+        "commands": 109,
+        "pending_bytes_at_pause": 0,
+        "segments": 366,
+        "bytes": 6603776,
+        "page_zero": [
+          314880
+        ],
+        "rejected_fields": [
+          {
+            "block": 314880,
+            "offset": 216,
+            "width": 2,
+            "directory_value": 32,
+            "count": 6
+          },
+          {
+            "block": 314880,
+            "offset": 218,
+            "width": 1,
+            "directory_value": 22,
+            "count": 6
+          }
+        ],
+        "other_rejections": 81,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "guest failure",
+        "loader_failure": true,
+        "kernel_panic": true
+      },
+      {
+        "commands": 450,
+        "pending_bytes_at_pause": 0,
+        "segments": 922,
+        "bytes": 12567552,
+        "page_zero": [
+          112938
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 451,
+        "pending_bytes_at_pause": 0,
+        "segments": 879,
+        "bytes": 12571648,
+        "page_zero": [],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      }
+    ],
+    "base_unchanged": true
+  },
+  "corrected": {
+    "control": {
+      "neighbor": {
+        "inode": 29620,
+        "word": 1048600,
+        "length": 24,
+        "name_length": 16,
+        "in_ram": true
+      },
+      "first": {
+        "inode": 29620,
+        "word": 1048600,
+        "length": 24,
+        "name_length": 16,
+        "in_ram": true
+      },
+      "cpu_stopped": true,
+      "rejected": 0
+    },
+    "early": [
+      {
+        "commands": 452,
+        "pending_bytes_at_pause": 4096,
+        "segments": 934,
+        "bytes": 12571648,
+        "page_zero": [
+          314621
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 450,
+        "pending_bytes_at_pause": 0,
+        "segments": 894,
+        "bytes": 12563456,
+        "page_zero": [
+          177416
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 451,
+        "pending_bytes_at_pause": 0,
+        "segments": 911,
+        "bytes": 12567552,
+        "page_zero": [
+          112904
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 452,
+        "pending_bytes_at_pause": 0,
+        "segments": 884,
+        "bytes": 12571648,
+        "page_zero": [
+          177416
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 451,
+        "pending_bytes_at_pause": 0,
+        "segments": 900,
+        "bytes": 12567552,
+        "page_zero": [],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      },
+      {
+        "commands": 481,
+        "pending_bytes_at_pause": 0,
+        "segments": 940,
+        "bytes": 12690432,
+        "page_zero": [
+          112938
+        ],
+        "rejected_fields": [],
+        "other_rejections": 79,
+        "system_writes": 0,
+        "dma_matches_archive": true,
+        "immediate_readback_matches": true,
+        "display": {
+          "mdp-transactions": 3,
+          "mdp-writebacks": 3,
+          "mdp-writeback-skips": 0,
+          "mdp-writeback-failures": 0
+        },
+        "outcome": "sy51",
+        "loader_failure": false,
+        "kernel_panic": false
+      }
+    ],
+    "late": {
+      "commands": 4473,
+      "pending_bytes_at_pause": 0,
+      "segments": 6363,
+      "bytes": 48096256,
+      "page_zero": [
+        154495
+      ],
+      "rejected_fields": [],
+      "other_rejections": 89,
+      "system_writes": 0,
+      "dma_matches_archive": true,
+      "immediate_readback_matches": true,
+      "display": {
+        "mdp-transactions": 3,
+        "mdp-writebacks": 3,
+        "mdp-writeback-skips": 0,
+        "mdp-writeback-failures": 0
+      },
+      "outcome": "sys99",
+      "boot": {
+        "mounted": {
+          "now": 7766614000,
+          "due": 35790651000,
+          "expired": 0,
+          "trim_commands": 0,
+          "trim_bytes": 0
+        },
+        "final": {
+          "now": 42832519000,
+          "due": 66422071000,
+          "expired": 0,
+          "trim_commands": 25,
+          "trim_bytes": 2147491840
+        },
+        "reset_ns": 0,
+        "library_blocks_read": {
+          "libenvload": true,
+          "libnih": true,
+          "libdbus": true
+        },
+        "boot_areas": [
+          4194304,
+          4194304
+        ],
+        "worker_us": [
+          15315856,
+          15315559
+        ],
+        "varlocal_created": true,
+        "sys99": true,
+        "version_created": true,
+        "pdata_created": true,
+        "hardware_tree": {
+          "bytes": 86144,
+          "watchdog_route_matches": true,
+          "different_from_reader_tree": true,
+          "status_changes": 7,
+          "storage_binding": "mediatek,mt8518-mmc"
+        },
+        "early": {
+          "linux": "5.15.41-lab126",
+          "partitions": 10,
+          "init_started": true,
+          "dm0_mounted": true,
+          "loop_sectors": 23879631,
+          "user_store": "mounted",
+          "reservation_warning": true,
+          "waveform_warning": true,
+          "kernel_read_bytes": 10658807,
+          "stock_arm32_entry": true,
+          "p8_read_after_entry": true,
+          "p10_header_read": true,
+          "overlay_write_partitions": [
+            10
+          ]
+        },
+        "late": {
+          "5": {
+            "write": {
+              "requests": 6274,
+              "total_bytes": 25718784,
+              "unique_bytes": 25481216
+            },
+            "discard": {
+              "requests": 7,
+              "total_bytes": 536875008,
+              "unique_bytes": 536870912
+            }
+          },
+          "9": {
+            "write": {
+              "requests": 9437,
+              "total_bytes": 45551616,
+              "unique_bytes": 40910848
+            },
+            "discard": {
+              "requests": 7,
+              "total_bytes": 536875008,
+              "unique_bytes": 536870912
+            }
+          },
+          "10": {
+            "write": {
+              "requests": 601,
+              "total_bytes": 8409088,
+              "unique_bytes": 8396800
+            },
+            "discard": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            }
+          },
+          "7": {
+            "write": {
+              "requests": 0,
+              "total_bytes": 0,
+              "unique_bytes": 0
+            },
+            "discard": {
+              "requests": 11,
+              "total_bytes": 1073741824,
+              "unique_bytes": 1073741824
+            }
+          }
+        },
+        "enabled_ns": 4789393000,
+        "reload_ns": [
+          4790651000,
+          20106515000,
+          35422071000
+        ]
+      }
+    },
+    "base_unchanged": true
+  },
+  "reader_returns": {
+    "reader_sha256": "8c1c2e905df6cbb0217baa6e1a2a1b7db07cb867535472323745d105a7302ed1",
+    "cases": {
+      "confirmed": {
+        "reads": {
+          "commands": 4429,
+          "pending_bytes_at_pause": 0,
+          "segments": 6318,
+          "bytes": 47604736,
+          "page_zero": [
+            129032
+          ],
+          "rejected_fields": [],
+          "other_rejections": 89,
+          "system_writes": 0,
+          "dma_matches_archive": true,
+          "immediate_readback_matches": true
+        },
+        "result": {
+          "frames": 14,
+          "initial": {
+            "now": 0,
+            "due": 31000000000,
+            "expired": 0,
+            "trim_commands": 0,
+            "trim_bytes": 0
+          },
+          "model": {
+            "boot_area_bytes": 4194304,
+            "in_memory": true
+          },
+          "host_resets": 0,
+          "guest_resets": 1,
+          "watchdogs": 0,
+          "boots": [
+            {
+              "mounted": {
+                "now": 10254759000,
+                "due": 38117754000,
+                "expired": 0,
+                "trim_commands": 0,
+                "trim_bytes": 0
+              },
+              "final": {
+                "now": 45266416000,
+                "due": 68749219000,
+                "expired": 0,
+                "trim_commands": 25,
+                "trim_bytes": 2147491840
+              },
+              "reset_ns": 2343395000,
+              "library_blocks_read": {
+                "libenvload": true,
+                "libnih": true,
+                "libdbus": true
+              },
+              "boot_areas": [
+                4194304,
+                4194304
+              ],
+              "worker_us": [
+                15316019,
+                15315448
+              ],
+              "varlocal_created": true,
+              "sys99": true,
+              "version_created": true,
+              "pdata_created": true,
+              "hardware_tree": {
+                "bytes": 86144,
+                "watchdog_route_matches": true,
+                "different_from_reader_tree": true,
+                "status_changes": 7,
+                "storage_binding": "mediatek,mt8518-mmc"
+              },
+              "early": {
+                "linux": "5.15.41-lab126",
+                "partitions": 10,
+                "init_started": true,
+                "dm0_mounted": true,
+                "loop_sectors": 23879631,
+                "user_store": "mounted",
+                "reservation_warning": true,
+                "waveform_warning": true,
+                "kernel_read_bytes": 10658807,
+                "stock_arm32_entry": true,
+                "p8_read_after_entry": true,
+                "p10_header_read": true,
+                "overlay_write_partitions": [
+                  10
+                ]
+              },
+              "late": {
+                "5": {
+                  "write": {
+                    "requests": 6273,
+                    "total_bytes": 25718784,
+                    "unique_bytes": 25481216
+                  },
+                  "discard": {
+                    "requests": 7,
+                    "total_bytes": 536875008,
+                    "unique_bytes": 536870912
+                  }
+                },
+                "9": {
+                  "write": {
+                    "requests": 9629,
+                    "total_bytes": 45490176,
+                    "unique_bytes": 40890368
+                  },
+                  "discard": {
+                    "requests": 7,
+                    "total_bytes": 536875008,
+                    "unique_bytes": 536870912
+                  }
+                },
+                "10": {
+                  "write": {
+                    "requests": 894,
+                    "total_bytes": 13611008,
+                    "unique_bytes": 13598720
+                  },
+                  "discard": {
+                    "requests": 0,
+                    "total_bytes": 0,
+                    "unique_bytes": 0
+                  }
+                },
+                "7": {
+                  "write": {
+                    "requests": 0,
+                    "total_bytes": 0,
+                    "unique_bytes": 0
+                  },
+                  "discard": {
+                    "requests": 11,
+                    "total_bytes": 1073741824,
+                    "unique_bytes": 1073741824
+                  }
+                }
+              },
+              "enabled_ns": 7116260000,
+              "reload_ns": [
+                7117754000,
+                22433794000,
+                37749219000
+              ]
+            }
+          ],
+          "base_unchanged": true,
+          "reader_io": {
+            "snapshot_setup_writes": 2,
+            "guest_block_reads": 0,
+            "guest_block_writes": 0,
+            "msdc_mmio": 0,
+            "hardware_ready": false,
+            "touch_transfers": 22
+          }
+        }
+      },
+      "expired": {
+        "reads": {
+          "commands": 4421,
+          "pending_bytes_at_pause": 0,
+          "segments": 6307,
+          "bytes": 47551488,
+          "page_zero": [
+            60805
+          ],
+          "rejected_fields": [],
+          "other_rejections": 89,
+          "system_writes": 0,
+          "dma_matches_archive": true,
+          "immediate_readback_matches": true
+        },
+        "result": {
+          "frames": 4,
+          "initial": {
+            "now": 0,
+            "due": 6000000000,
+            "expired": 0,
+            "trim_commands": 0,
+            "trim_bytes": 0
+          },
+          "model": {
+            "boot_area_bytes": 4194304,
+            "in_memory": true
+          },
+          "host_resets": 0,
+          "guest_resets": 1,
+          "watchdogs": 1,
+          "boots": [
+            {
+              "mounted": {
+                "now": 14059663000,
+                "due": 41871402000,
+                "expired": 1,
+                "trim_commands": 0,
+                "trim_bytes": 0
+              },
+              "final": {
+                "now": 50391602000,
+                "due": 72502784000,
+                "expired": 1,
+                "trim_commands": 25,
+                "trim_bytes": 2147491840
+              },
+              "reset_ns": 6007505000,
+              "library_blocks_read": {
+                "libenvload": true,
+                "libnih": true,
+                "libdbus": true
+              },
+              "boot_areas": [
+                4194304,
+                4194304
+              ],
+              "worker_us": [
+                15315729,
+                15315654
+              ],
+              "varlocal_created": true,
+              "sys99": true,
+              "version_created": true,
+              "pdata_created": true,
+              "hardware_tree": {
+                "bytes": 86144,
+                "watchdog_route_matches": true,
+                "different_from_reader_tree": true,
+                "status_changes": 7,
+                "storage_binding": "mediatek,mt8518-mmc"
+              },
+              "early": {
+                "linux": "5.15.41-lab126",
+                "partitions": 10,
+                "init_started": true,
+                "dm0_mounted": true,
+                "loop_sectors": 23879631,
+                "user_store": "mounted",
+                "reservation_warning": true,
+                "waveform_warning": true,
+                "kernel_read_bytes": 10658807,
+                "stock_arm32_entry": true,
+                "p8_read_after_entry": true,
+                "p10_header_read": true,
+                "overlay_write_partitions": [
+                  10
+                ]
+              },
+              "late": {
+                "5": {
+                  "write": {
+                    "requests": 6276,
+                    "total_bytes": 25718784,
+                    "unique_bytes": 25481216
+                  },
+                  "discard": {
+                    "requests": 7,
+                    "total_bytes": 536875008,
+                    "unique_bytes": 536870912
+                  }
+                },
+                "9": {
+                  "write": {
+                    "requests": 9185,
+                    "total_bytes": 45060096,
+                    "unique_bytes": 40771584
+                  },
+                  "discard": {
+                    "requests": 7,
+                    "total_bytes": 536875008,
+                    "unique_bytes": 536870912
+                  }
+                },
+                "10": {
+                  "write": {
+                    "requests": 618,
+                    "total_bytes": 12570624,
+                    "unique_bytes": 12558336
+                  },
+                  "discard": {
+                    "requests": 0,
+                    "total_bytes": 0,
+                    "unique_bytes": 0
+                  }
+                },
+                "7": {
+                  "write": {
+                    "requests": 0,
+                    "total_bytes": 0,
+                    "unique_bytes": 0
+                  },
+                  "discard": {
+                    "requests": 11,
+                    "total_bytes": 1073741824,
+                    "unique_bytes": 1073741824
+                  }
+                }
+              },
+              "enabled_ns": 10869787000,
+              "reload_ns": [
+                10871402000,
+                26187140000,
+                41502784000
+              ]
+            }
+          ],
+          "base_unchanged": true,
+          "expiry_ns": 6006698000,
+          "reader_io": {
+            "snapshot_setup_writes": 2,
+            "guest_block_reads": 0,
+            "guest_block_writes": 0,
+            "msdc_mmio": 0,
+            "hardware_ready": false,
+            "touch_transfers": 6
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2692 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'sha256-wVa8D2EiycWWLFdXgf2OLSbuotII17kWXaDX5w1HRso=' 'wasm-unsafe-eval'; object-src 'none'; form-action 'none'; base-uri 'none'; connect-src 'none'; worker-src 'none';">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zero · E-paper simulator</title>
+<style>* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #cbc8bb;
+  font:
+    15px -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #252a26;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  display: inline-grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+i,
+svg {
+  display: block;
+}
+.sr {
+  clip-path: inset(100%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+main {
+  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.64' fill='%23fff' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+  height: 100dvh;
+  width: 100%;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse 84% 120% at 26% 18%, #e9e2d1, #cfccbc 67%, #b3b5a6);
+  --reflection: 1;
+  --height: min(calc(100dvh - 54px), calc((100vw - 152px) * 1.367));
+}
+main:before,
+main:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+main:before {
+  background:
+    linear-gradient(
+      121deg,
+      #29362621 4%,
+      transparent 8% 21%,
+      #3a413229 24% 29%,
+      transparent 33% 69%,
+      #283a2626 75% 82%,
+      transparent 90%
+    ),
+    linear-gradient(26deg, transparent 74%, #21311c14 78% 84%, transparent 88%);
+}
+main:after {
+  background-image:
+    var(--grain), repeating-linear-gradient(7deg, #00000012 0 1px, #ffffff24 1px 2.2px),
+    repeating-linear-gradient(97deg, #0000000d 0 1px, #ffffff0d 1px 2.4px);
+  mix-blend-mode: multiply;
+  opacity: 0.42;
+}
+#device {
+  height: var(--height);
+  max-width: 100%;
+  aspect-ratio: 1500/2050;
+  position: relative;
+  flex: none;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 5.4% / 4%;
+  background: linear-gradient(116deg, #343637 0%, #202224 37%, #17191b 89%, #202124);
+  box-shadow:
+    0 0 0 1px #101215,
+    inset 0 1px 1px 1px #b3b5b47a,
+    inset 2px 0 2px #9597964a,
+    inset -2px -2px 2px #08090b,
+    inset 0 -4px 4px #81818336,
+    1px 3px 0px #0f1113,
+    3px 5px 3px #12141687,
+    7px 11px 14px -4px #1518115c,
+    13px 24px 40px -10px #181d1870;
+}
+#device:before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid #05070a90;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.54;
+  background: var(--grain);
+  background-blend-mode: soft-light;
+  mix-blend-mode: overlay;
+}
+#glass {
+  position: absolute;
+  top: 5.55%;
+  left: 7.866667%;
+  width: 84.266666%;
+  aspect-ratio: 1264/1680;
+  border-radius: 0.5%;
+  overflow: hidden;
+  background: #d8d5c8;
+  box-shadow:
+    0 1px 1px #fff2,
+    0 -1px 2px #0008,
+    0 0 0 1px #111;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+#glass:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(128deg, #ffffff0c, transparent 44%, #140c0006 79%, transparent), var(--grain);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.29 * var(--reflection));
+  box-shadow:
+    inset 2px 3px 7px #1116,
+    inset 0 0 2px #1117;
+}
+#screen,
+#touch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+}
+#screen {
+  filter: var(--light, none);
+}
+#touch button,
+#touch input {
+  position: absolute;
+  margin: 0;
+  opacity: 0;
+  border-radius: 2px;
+  padding: 0;
+  touch-action: none;
+  background: transparent;
+  cursor: pointer;
+}
+#touch :focus-visible {
+  opacity: 1;
+  color: transparent;
+  outline: 2px dashed #7d7d7d;
+  outline-offset: -3px;
+  appearance: none;
+}
+#power {
+  position: absolute;
+  right: 9%;
+  top: -2.5%;
+  height: 6%;
+  width: 11%;
+  border-radius: 4px;
+  z-index: 2;
+}
+#power:before {
+  content: '';
+  position: absolute;
+  top: calc(41.67% - 4px);
+  height: 4px;
+  width: 84%;
+  background: linear-gradient(#707273, #1c1e20);
+  box-shadow: 0 -1px 0 #17191a;
+  border-radius: 6px 6px 0 0;
+}
+#power:active:before {
+  transform: translateY(2px);
+}
+#power:focus-visible {
+  outline-color: #888;
+}
+#stamp {
+  font:
+    600 5.4cqw/1.1 Georgia,
+    serif;
+  letter-spacing: -0.28cqw;
+  position: absolute;
+  width: 100%;
+  top: 93.8%;
+  transform: translateY(-50%);
+  text-align: center;
+  color: #636564;
+  text-shadow:
+    0 -1px #060608,
+    0 0.5px #76767530;
+  pointer-events: none;
+}
+#remote {
+  position: absolute;
+  right: clamp(12px, 2.7vw, 46px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: #fcfbf3b5;
+  border: 1px solid #fffffc70;
+  box-shadow:
+    0 2px 8px #20281c12,
+    0 10px 24px #20281c0c;
+  padding: 6px;
+  border-radius: 40px;
+  color: #30372e;
+  backdrop-filter: blur(12px);
+}
+#remote span {
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.18;
+  margin: 4px 0;
+}
+#remote button,
+#dismiss {
+  width: 39px;
+  height: 39px;
+  border-radius: 100%;
+}
+#remote button:hover,
+#dismiss:hover {
+  background: #7c84732e;
+}
+#remote button:disabled {
+  cursor: default;
+  opacity: 0.33;
+}
+#remote button[aria-pressed='true'] {
+  background: #80877544;
+}
+.dark main {
+  background: radial-gradient(ellipse at 30% 25%, #34373b, #1b1c20 80%);
+  --reflection: 0.5;
+}
+.dark #remote {
+  background: #18191dd9;
+  color: #d4d5d7;
+  border-color: #595958;
+}
+.dark #device {
+  background: linear-gradient(135deg, #101113, #070709);
+  box-shadow:
+    0 0 1px 1px #08090b,
+    inset 0 1px 2px #444,
+    3px 8px 12px #000b,
+    6px 17px 50px #020204ab;
+}
+.dark #stamp {
+  color: #363638;
+}
+.dark #power:before {
+  background: #0e0f11;
+}
+#toast,
+#drop {
+  position: fixed;
+  z-index: 5;
+  background: #20231fee;
+  color: #fff;
+  border-radius: 10px;
+  font-size: 14px;
+  bottom: 24px;
+  padding: 12px 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  width: max-content;
+  max-width: 94vw;
+}
+#drop {
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  transform: none;
+  display: grid;
+  place-items: center;
+  font:
+    26px Georgia,
+    serif;
+}
+dialog {
+  width: min(94vw, 410px);
+  max-height: 92dvh;
+  border: 0;
+  padding: 22px;
+  border-radius: 17px;
+  background: #f8f7f0;
+  color: #1d2721;
+  box-shadow: 0 12px 60px #0002;
+}
+dialog::backdrop {
+  background: #11171172;
+  backdrop-filter: blur(4px);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+h2 {
+  margin: 0;
+  font:
+    26px Georgia,
+    serif;
+  letter-spacing: -0.6px;
+}
+p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+#modal .row {
+  border-bottom: 1px solid #d7d9ce;
+  padding: 9px 0;
+  gap: 8px;
+  font-size: 14px;
+}
+kbd {
+  font:
+    12px ui-monospace,
+    monospace;
+  padding: 3px 5px;
+  min-width: 26px;
+  text-align: center;
+  border: 1px solid #ccd0c6;
+  border-radius: 5px;
+}
+#modal .primary {
+  background: #222821;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+#modal .caption {
+  color: #545b52;
+  font-size: 12px;
+}
+@media (max-aspect-ratio: 9/10), (max-width: 620px) {
+  main {
+    --height: min(calc(100dvh - 100px), calc((100vw - 28px) * 1.367));
+    flex-direction: column;
+    gap: 24px;
+  }
+  #remote {
+    position: relative;
+    right: auto;
+    flex-direction: row;
+    padding: 4px;
+    gap: 1px;
+  }
+  #remote span {
+    width: 1px;
+    height: 21px;
+    margin: 0 4px;
+  }
+}
+@media (max-height: 410px) and (min-aspect-ratio: 11/10) {
+  main {
+    --height: min(calc(100dvh - 24px), calc((100vw - 120px) * 1.367));
+    flex-direction: row;
+  }
+  #remote {
+    position: absolute;
+    right: 8px;
+    flex-direction: column;
+    gap: 0;
+  }
+  #remote button {
+    width: 32px;
+    height: 32px;
+  }
+  #remote span {
+    display: none;
+  }
+}
+.immersive main {
+  --height: min(calc(100dvh - 23px), calc((100vw - 16px) * 1.367));
+}
+.immersive #remote {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+#screen {
+  mix-blend-mode: multiply;
+}
+</style><!--
+# Zero dependency notices
+
+## font8x8 0.3.1
+
+The guest fixture and WebAssembly module include font8x8's bitmap table.
+Source: https://gitlab.com/saibatizoku/font8x8-rs
+
+MIT License
+
+Copyright (c) 2017 Joaquin Rosales <globojorro@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-->
+</head>
+<body data-simulator>
+<main>
+  <section id="device" aria-label="Zero e-reader">
+    <button id="power" aria-label="Sleep" title="Sleep or wake · P"></button>
+    <div id="glass">
+      <canvas id="screen" width="1264" height="1680" aria-hidden="true"></canvas>
+      <div id="touch" role="group" aria-label="Touch screen"></div>
+      <div class="sr" id="spoken" aria-live="polite"></div>
+    </div>
+    <div id="stamp" aria-hidden="true">zero</div>
+  </section>
+  <nav id="remote" aria-label="Simulator controls">
+    <button id="library" title="Library · L" aria-label="Library"><i data-i="books"></i></button>
+    <button id="settings" title="Front light and refresh settings · D" aria-label="Display settings"><i data-i="light"></i></button>
+    <button id="clean" title="Full refresh · R" aria-label="Full refresh"><i data-i="reset"></i></button>
+    <span></span>
+    <button id="room" title="Switch room lighting · N" aria-label="Switch room lighting"><i data-i="moon"></i></button>
+    <button id="zoom" title="Immersive view · F" aria-label="Immersive view"><i data-i="expand"></i></button>
+    <button id="help" title="Controls · ?" aria-label="Controls"><i data-i="help"></i></button>
+  </nav>
+</main>
+<input id="upload" type="file" accept=".epub,.txt" hidden>
+<dialog id="dialog"><div class="row"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="Close"><i data-i="x"></i></button></div><div id="modal"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>Drop your EPUB or TXT here</div>
+<noscript>Open the simulator in a browser with JavaScript enabled.</noscript>
+<script>'use strict';
+const binary='AGFzbQEAAAABIwdgAX8AYAJ/fwBgAABgBH9/f38AYAN/f38AYAF/AX9gAAF/AxEQAAECAwEEAgAFBgYFBQUCAgUDAQAVBhkDfwFBgIDAAAt/AEG0sdAAC38AQcCx0AALB2gKBm1lbW9yeQIABXJlc2V0AAUEdHVybgAICWNhbmRpZGF0ZQAJCHByZWZldGNoAAoIcmVzaWRlbnQACwVzdGF0cwAMB2ZpeHR1cmUADQpfX2RhdGFfZW5kAwELX19oZWFwX2Jhc2UDAgq2JhDzBQEKf0EAIQECQAJAQQAoAsCXwIAAIgJFDQBBACEDQQAoAsSXwIAAIQRBACgCyJfAgAAhBQJAAkACQAJAAkACQAJAAkBBACgC9JXAgAAiAQ4GCQYDAAIBCQtBACgCuJfAgABBAXYiBiEDDAQLIAVFDQJBASEGDAMLQQAoAsyXwIAAIgdFDQFBACEDQQAoAriXwIAAQQF0QX5qQQNuIgYgByAGIAdJGyEGDAILQQAhA0EAKALMl8CAAEUNAEEBIQYMAQtBACEBDAQLQQAgBUEBQX8gBEF/ShsgAUEFRhsiAWshCEEAKAK8l8CAACEJAkACQEEAKAK4l8CAACIKDQAgBkUNAUEBIQcDQAJAIAcgAWwiBUF/SiACIAVqIgUgAklGDQAgBUF/aiAJSQ0FCyAHIAZPDQIgByAHIAZJaiIHIAZNDQAMAgsLAkACQCAGRQ0AQQEhBQNAAkAgBSABbCIHQX9KIAIgB2oiByACSUYNACAHQX9qIAlPDQAgByAKcCIEQRVPDQMgBEEDdEH4lcCAAGooAgAgB0YNAEEBIQEMCAsgBSAGTw0BIAUgBSAGSWoiBSAGTQ0ACwtBACEBIANFDQRBASEFA0ACQCAFIAhsIgdBf0ogAiAHaiIHIAJJRg0AIAdBf2ogCU8NACAHIApwIgRBFEsNAiAEQQN0QfiVwIAAaigCACAHRg0AQQEhAQwHCyAFIANPDQYgBSAFIANJaiIFIANLDQYMAAsLIARBFRCBgICAAAALQQAhASADRQ0CQQEhBwNAAkAgByAIbCIFQX9KIAIgBWoiBSACSUYNACAFQX9qIAlJDQMLIAcgA08NAyAHIAcgA0lqIgcgA0sNAwwACwsgAkEBaiEHQQAhASACQQAoAryXwIAATw0CQQAoAriXwIAAIgVFDQACQCAHIAVwIgVBFUkNACAFQRUQgYCAgAAACyAFQQN0QfiVwIAAaigCACAHRyEBDAILEIKAgIAAAAsLIAAgBzYCBCAAIAE2AgALCQAQjoCAgAAACwkAEI6AgIAAAAudCwEFfyADQQNsIgQgBEH/AXFBA3BrQf8BcUEDbiEFAkAgBEGfAU8NAAJAAkAgAyAFIAMgBUkbIgZFDQAgAEEDdiABQZ4BbGoiB0GQmsCAAGohBCACIQUgBiEBA0AgBSwAACIAQf8BcSEDIABBAEgNAiAEQcR9aiIIQQJqIANBA3RBgIDAgABqLQAAQQNsIgBBgojAgABqLQAAIgM6AAAgCCAAQYCIwIAAai8AACIAOwAAIARB4n5qIgggADsAACAIQQJqIAM6AAAgBCAAOwAAIARBAmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQa6bwIAAaiEEIAIhBSAGIQEDQCAFLAAAIgBB/wFxIQMgAEEASA0CIARBAmogA0EDdEGBgMCAAGotAABBA2wiAEGCiMCAAGotAAAiAzoAACAEIABBgIjAgABqLwAAIgA7AAAgBEGeAWogADsAACAEQaABaiADOgAAIARBvAJqIAA7AAAgBEG+AmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQYifwIAAaiEEIAIhBSAGIQEDQCAFLAAAIgBB/wFxIQMgAEEASA0CIARBAmogA0EDdEGCgMCAAGotAABBA2wiAEGCiMCAAGotAAAiAzoAACAEIABBgIjAgABqLwAAIgA7AAAgBEGeAWogADsAACAEQaABaiADOgAAIARBvAJqIAA7AAAgBEG+AmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQeKiwIAAaiEEIAIhBSAGIQEDQCAFLAAAIgBB/wFxIQMgAEEASA0CIARBAmogA0EDdEGDgMCAAGotAABBA2wiAEGCiMCAAGotAAAiAzoAACAEIABBgIjAgABqLwAAIgA7AAAgBEGeAWogADsAACAEQaABaiADOgAAIARBvAJqIAA7AAAgBEG+AmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQbymwIAAaiEEIAIhBSAGIQEDQCAFLAAAIgBB/wFxIQMgAEEASA0CIARBAmogA0EDdEGEgMCAAGotAABBA2wiAEGCiMCAAGotAAAiAzoAACAEIABBgIjAgABqLwAAIgA7AAAgBEGeAWogADsAACAEQaABaiADOgAAIARBvAJqIAA7AAAgBEG+AmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQZaqwIAAaiEEIAIhBSAGIQEDQCAFLAAAIgBB/wFxIQMgAEEASA0CIARBAmogA0EDdEGFgMCAAGotAABBA2wiAEGCiMCAAGotAAAiAzoAACAEIABBgIjAgABqLwAAIgA7AAAgBEGeAWogADsAACAEQaABaiADOgAAIARBvAJqIAA7AAAgBEG+AmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQfCtwIAAaiEEIAIhBSAGIQEDQCAFLAAAIgBB/wFxIQMgAEEASA0CIARBAmogA0EDdEGGgMCAAGotAABBA2wiAEGCiMCAAGotAAAiAzoAACAEIABBgIjAgABqLwAAIgA7AAAgBEGeAWogADsAACAEQaABaiADOgAAIARBvAJqIAA7AAAgBEG+AmogAzoAACAFQQFqIQUgBEEDaiEEIAFBf2oiAQ0ACyAHQcqxwIAAaiEEA0AgAiwAACIFQf8BcSEDIAVBAEgNAiAEQQJqIANBA3RBh4DAgABqLQAAQQNsIgVBgojAgABqLQAAIgM6AAAgBCAFQYCIwIAAai8AACIFOwAAIARBngFqIAU7AAAgBEGgAWogAzoAACAEQbwCaiAFOwAAIARBvgJqIAM6AAAgAkEBaiECIARBA2ohBCAGQX9qIgYNAAsLDwsgA0GAARCBgICAAAALIARBngEQhICAgAAACwkAEI6AgIAAAAviBQEBfyOAgICAAEEgayIDJICAgIAAAkACQAJAAkAgAUEGTw0AIABBfWpBEksNASAAQQFxRQ0BIAJBf2pB/v///wdPDQIgA0EYakIANwAAIANBEGpCADcAACADQgA3AAhBACgC8JXAgABFDQMQhoCAgAAAC0EoEIeAgIAAAAtBPhCHgICAAAALQTYQh4CAgAAAC0EAIAE2AvSVwIAAQQBBADoAnJfAgABBAEEANgKYl8CAAEEAQQA6AJSXwIAAQQBBADYCkJfAgABBAEEAOgCMl8CAAEEAQQA2AoiXwIAAQQBBADoAhJfAgABBAEEANgKAl8CAAEEAQQA6APyWwIAAQQBBADYC+JbAgABBAEEAOgD0lsCAAEEAQQA2AvCWwIAAQQBBADoA7JbAgABBAEEANgLolsCAAEEAQQA6AOSWwIAAQQBBADYC4JbAgABBAEEAOgDclsCAAEEAQQA2AtiWwIAAQQBBADoA1JbAgABBAEEANgLQlsCAAEEAQQA6AMyWwIAAQQBBADYCyJbAgABBAEEAOgDElsCAAEEAQQA2AsCWwIAAQQBBADoAvJbAgABBAEEANgK4lsCAAEEAQQA6ALSWwIAAQQBBADYCsJbAgABBAEEAOgCslsCAAEEAQQA2AqiWwIAAQQBBADoApJbAgABBAEEANgKglsCAAEEAQQA6AJyWwIAAQQBBADYCmJbAgABBAEEAOgCUlsCAAEEAQQA2ApCWwIAAQQBBADoAjJbAgABBAEEANgKIlsCAAEEAQQA6AISWwIAAQQBBADYCgJbAgABBAEEAOgD8lcCAAEEAQQA2AviVwIAAQQAgADYCuJfAgABBACACNgK8l8CAAEEAQgA3AsCXwIAAQQBCATcCyJfAgABBACADQRxqKAAANgC0l8CAAEEAIANBFWopAAA3AK2XwIAAQQAgA0ENaikAADcApZfAgABBACADKQAFNwCdl8CAACADQSBqJICAgIAACwkAEI+AgIAAAAsJABCOgICAAAAL7QMBA38CQAJAAkACQEEAKALwlcCAAA0AQQBBfzYC8JXAgAAgAEF/akEAKAK8l8CAAE8NAUEAIQECQAJAQQAoAsCXwIAAIgINAEEAQQA2AsyXwIAAQQEhAgwBC0EAKALMl8CAACEDAkAgACACayICIAJBH3UiAXMgAWtBAUcNAEEAIANBAWoiAUF/IAEbQQEgAkEAKALEl8CAAEYbNgLMl8CAACACIQEMAQtBACEBQQBBADYCzJfAgABBAEEAKALEl8CAACADQQJJGyECC0EAIAE2AsSXwIAAQQAgAjYCyJfAgABBACAANgLAl8CAAEEAQQAoAqCXwIAAQQFqNgKgl8CAAEEAKAK4l8CAACICRQ0CIAAgAnAiAUEVTw0DAkACQCABQQN0QfiVwIAAaiICKAIAIABGDQBBACEDQQBBACgCqJfAgABBAWo2AqiXwIAAQQBBACgCtJfAgAAgAi0ABGo2ArSXwIAAIAIgADYCACACQQA6AAQMAQtBAEEAKAKkl8CAAEEBajYCpJfAgAAgAi0ABCEAIAJBADoABEEAIABBACgCsJfAgABqNgKwl8CAAEGAAiEDC0EAQQA2AvCVwIAAIAMgAXIPCxCGgICAAAALQTIQh4CAgAAACxCCgICAAAALIAFBFRCBgICAAAALegEDfyOAgICAAEEQayIAJICAgIAAAkBBACgC8JXAgAAiAUH/////B0kNABCGgICAAAALQQAgAUEBajYC8JXAgAAgAEEIahCAgICAAEEAIAE2AvCVwIAAIAAoAgghASAAKAIMIQIgAEEQaiSAgICAACACQQAgAUEBcRsLiwIBBn8jgICAgABBEGsiACSAgICAAAJAAkACQEEAKALwlcCAAA0AQX8hAUEAQX82AvCVwIAAIABBCGoQgICAgAACQCAAKAIIQQFxRQ0AQQAoAriXwIAAIgFFDQIgACgCDCICIAFwIgFBFU8NA0EAQQAoAqiXwIAAQQFqNgKol8CAACABQQN0IgNB/JXAgABqIgQtAAAhBUEAQQAoAqyXwIAAQQFqNgKsl8CAAEEAIAVBACgCtJfAgABqNgK0l8CAACADQfiVwIAAaiACNgIAIARBAToAAAtBAEEANgLwlcCAACAAQRBqJICAgIAAIAEPCxCGgICAAAALEIKAgIAAAAsgAUEVEIGAgIAAAAtbAAJAAkBBACgC8JXAgABB/////wdPDQAgAEEVTw0BQYCAgIB4QQAgAEEDdCIAQfyVwIAAai0AABsgAEH4lcCAAGooAgByDwsQhoCAgAAACyAAQRUQgYCAgAAAC9wEAQp/I4CAgIAAQSBrIgEkgICAgAACQAJAAkBBACgC8JXAgABB/////wdPDQBBACgCuJfAgAAiAkEWTw0BQQAoArSXwIAAIQNBACgCsJfAgAAhBEEAKAKsl8CAACEFQQAoAqiXwIAAIQZBACgCpJfAgAAhB0EAKAKgl8CAACEIAkACQCACDQBBACEJDAELIAJBA3EhCgJAAkAgAkEETw0AQQAhCUEAIQIMAQtBAC0A/JXAgABBAC0AhJbAgABqQQAtAIyWwIAAakEALQCUlsCAAGohCQJAIAJBHHEiAkEERw0AIAlBD3EhCQwBCyAJQQAtAJyWwIAAakEALQCklsCAAGpBAC0ArJbAgABqQf8BcUEALQC0lsCAAGohCSACQQhGDQAgCUEALQC8lsCAAGpBAC0AxJbAgABqQQAtAMyWwIAAakEALQDUlsCAAGohCSACQQxGDQAgCUEALQDclsCAAGpBAC0A5JbAgABqQQAtAOyWwIAAakEALQD0lsCAAGohCSACQRBGDQAgCUEALQD8lsCAAGpBAC0AhJfAgABqQQAtAIyXwIAAakEALQCUl8CAAGohCQsgCkUNACACQQN0QfyVwIAAaiECA0AgCSACLQAAaiEJIAJBCGohAiAKQX9qIgoNAAsLIAEgCTYCHCABIAM2AhggASAENgIUIAEgBTYCECABIAY2AgwgASAHNgIIIAEgCDYCBCAAQQZNDQIgAEEHEIGAgIAAAAsQhoCAgAAACyACQRUQhICAgAAACyABQQRqIABBAnRqKAIAIQIgAUEgaiSAgICAACACC8oCAQV/I4CAgIAAQRBrIgEkgICAgAACQEEAKALQl8CAAA0AAkBB5JkQRQ0AQdCXwIAAQf8BQeSZEPwLAAtB4ABBzgBBgI7AgABBDBCDgICAAAJAQYYBRQ0AQebFwYAAQQBBhgH8CwALIABBB2whAiAAQThsQaCUwIAAaiEDQdYBIQQDQEHgACAEIAMgAkEabkGwfmxqIgUoAgAgBUEEaigCABCDgICAACACQQFqIQIgA0EIaiEDIARBMmoiBEHqC0cNAAsgASAAQQpuIgJBCnBBMHI6AA4gASAAQeQAbkEKcEEwcjoADSABIABB6AduQQpwQTByOgAMIAEgAkH2AWwgAGpBMHI6AA9ByARBogwgAUEMakEEEIOAgIAAQQBBACgC0JfAgABBAWo2AtCXwIAAIAFBEGokgICAgABB1JfAgAAPCxCGgICAAAALAwAACwkAEI6AgIAAAAsL4xcCAEGAgMAAC/AVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGDw8GBgAGAA2NgAAAAAAADY2fzZ/NjYADD4DHjAfDAAAYzMYDGZjABw2HG47M24ABgYDAAAAAAAYDAYGBgwYAAYMGBgYDAYAAGY8/zxmAAAADAw/DAwAAAAAAAAADAwGAAAAPwAAAAAAAAAAAAwMAGAwGAwGAwEAPmNze29nPgAMDgwMDAw/AB4zMBwGMz8AHjMwHDAzHgA4PDYzfzB4AD8DHzAwMx4AHAYDHzMzHgA/MzAYDAwMAB4zMx4zMx4AHjMzPjAYDgAADAwAAAwMAAAMDAAADAwGGAwGAwYMGAAAAD8AAD8AAAYMGDAYDAYAHjMwGAwADAA+Y3t7ewMeAAweMzM/MzMAP2ZmPmZmPwA8ZgMDA2Y8AB82ZmZmNh8Af0YWHhZGfwB/RhYeFgYPADxmAwNzZnwAMzMzPzMzMwAeDAwMDAweAHgwMDAzMx4AZ2Y2HjZmZwAPBgYGRmZ/AGN3f39rY2MAY2dve3NjYwAcNmNjYzYcAD9mZj4GBg8AHjMzMzseOAA/ZmY+NmZnAB4zBw44Mx4APy0MDAwMHgAzMzMzMzM/ADMzMzMzHgwAY2Nja393YwBjYzYcHDZjADMzMx4MDB4Af2MxGExmfwAeBgYGBgYeAAMGDBgwYEAAHhgYGBgYHgAIHDZjAAAAAAAAAAAAAAD/DAwYAAAAAAAAAB4wPjNuAAcGBj5mZjsAAAAeMwMzHgA4MDA+MzNuAAAAHjM/Ax4AHDYGDwYGDwAAAG4zMz4wHwcGNm5mZmcADAAODAwMHgAwADAwMDMzHgcGZjYeNmcADgwMDAwMHgAAADN/f2tjAAAAHzMzMzMAAAAeMzMzHgAAADtmZj4GDwAAbjMzPjB4AAA7bmYGDwAAAD4DHjAfAAgMPgwMLBgAAAAzMzMzbgAAADMzMx4MAAAAY2t/fzYAAABjNhw2YwAAADMzMz4wHwAAPxkMJj8AOAwMBwwMOAAYGBgAGBgYAAcMDDgMDAcAbjsAAAAAAAAAAAAAAAAAAP///x///+P//wP///x//xx//+B//wB///+P/x+P/+OP/wOP//wP/xwP/+AP/wAP///x/x/x/+Px/wPx//xx/xxx/+Bx/wBx//+B/x+B/+OB/wOB//wB/xwB/+AB/wAB///+Px/+P+P+PwP+P/x+Pxx+P+B+PwB+P/+OPx+OP+OOPwOOP/wOPxwOP+AOPwAOP//wPx/wP+PwPwPwP/xwPxxwP+BwPwBwP/+APx+AP+OAPwOAP/wAPxwAP+AAPwAAP///xx//x+P/xwP/x/x/xxx/x+B/xwB/x/+Pxx+Px+OPxwOPx/wPxxwPx+APxwAPx//xxx/xx+PxxwPxx/xxxxxxx+BxxwBxx/+Bxx+Bx+OBxwOBx/wBxxwBx+ABxwABx//+Bx/+B+P+BwP+B/x+Bxx+B+B+BwB+B/+OBx+OB+OOBwOOB/wOBxwOB+AOBwAOB//wBx/wB+PwBwPwB/xwBxxwB+BwBwBwB/+ABx+AB+OABwOAB/wABxwAB+AABwAAB///+B//+OP/+AP/+Px/+Bx/+OB/+AB/+P+P+B+P+OOP+AOP+PwP+BwP+OAP+AAP+P/x+B/x+OPx+APx+Pxx+Bxx+OBx+ABx+P+B+B+B+OOB+AOB+PwB+BwB+OAB+AAB+P/+OB/+OOP+OAP+OPx+OBx+OOB+OAB+OP+OOB+OOOOOOAOOOPwOOBwOOOAOOAAOOP/wOB/wOOPwOAPwOPxwOBxwOOBwOABwOP+AOB+AOOOAOAOAOPwAOBwAOOAAOAAAOP//wB//wOP/wAP/wPx/wBx/wOB/wAB/wP+PwB+PwOOPwAOPwPwPwBwPwOAPwAAPwP/xwB/xwOPxwAPxwPxxwBxxwOBxwABxwP+BwB+BwOOBwAOBwPwBwBwBwOABwAABwP/+AB/+AOP+AAP+APx+ABx+AOB+AAB+AP+OAB+OAOOOAAOOAPwOABwOAOAOAAAOAP/wAB/wAOPwAAPwAPxwABxwAOBwAABwAP+AAB+AAOOAAAOAAPwAABwAAOAAAAAAAFRIRSBDUk9TU0lOR0F0IHNpeCB0aGUgZmVycnkgc2xpZCBhY3Jvc3MgdGhlIGJheS5UaHJvdWdoIHRoZSBnbGFzcyBJIHdhdGNoZWQgYSBndWxsIHJpZGV0aGUgYm93IHdhdmUgYWxsIHRoZSB3YXkgdG8gdGhlIHBpZXIuVGhlIGlzbGFuZCB3YXMgc21hbGxlciB0aGFuIEkgcmVtZW1iZXJlZC5Tb21lb25lIGhhZCBwYWludGVkIHRoZSBzdGVwcyBibHVlLiBBdHRoZSB0b3AsIGFuIG9sZCBtYW4gd2FzIHNlbGxpbmcgcGVhcnNpbiBwYXBlciBiYWdzLCB0d28gdG8gYSBiYWcuSSBhc2tlZCBhYm91dCB0aGUgcGF0aCB0byB0aGUgbGlnaHRob3VzZS5IZSBwb2ludGVkIHRvIGEgbmFycm93IGJyZWFrIGluIHRoZSB3YWxsLldoZW4gdGhlIHRpZGUgaXMgb3V0LCBoZSBzYWlkLCB5b3UgY2Fud2FsayB0aGUgd2hvbGUgd2F5IG9uIHRoZSBzYW5kLkJ5IHRoZSB0aW1lIEkgcmVhY2hlZCB0aGUgZmlyc3QgYmVuZCx0aGUgZmVycnkgd2FzIGEgd2hpdGUgdGhyZWFkIG9uIHRoZSBzZWEuSSBzYXQgZG93biB0byBlYXQgb25lIG9mIHRoZSBwZWFycy5JdCB3YXMgc3RpbGwgY29sZCBmcm9tIHRoZSBtb3JuaW5nIGFpci5BIGxpdHRsZSBmYXJ0aGVyIG9uLCB0aGUgdHJhY2sgZGl2aWRlZC5UaGVyZSB3YXMgYSBiaWN5Y2xlIGxlYW5pbmcgb24gYSBnYXRlLGEgYmVsbCBvbiB0aGUgaGFuZGxlYmFyIGFuZCBhIG1hcCBmb2xkZWRzbWFsbCBlbm91Z2ggdG8gZml0IHVuZGVyIHRoZSBzYWRkbGUuSSBjb3VsZCBzZWUgdGhlIGxpZ2h0IGFib3ZlIHRoZSB0cmVlcy5UaGUgZG9vciBiZWxvdyBpdCB3YXMgYWxyZWFkeSBvcGVuLgAADAcQACUAAAAxBxAAJwAAAFgHEAAlAAAAAQAAAAAAAAB9BxAAKQAAAKYHEAAmAAAAzAcQACUAAADxBxAAHAAAAAEAAAAAAAAADQgQACkAAAA2CBAAKQAAAF8IEAAmAAAAhQgQAB8AAAABAAAAAAAAAKQIEAAlAAAAyQgQACgAAADxCBAAIwAAABQJEAAnAAAAAQAAAAAAAAA7CRAAJwAAAGIJEAAmAAAAiAkQACgAAACwCRAAJQAAAAEAAAAAAAAA1QkQACYAAAD7CRAAIwAAAABB8JXAAAvgAQAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAEAAAAAAAAAAAAAAAEAAAAAAAAA';
+// Original demo text. Each chapter is a separate reflowable section.
+const builtIn = {
+  id: 'crossing',
+  title: 'The Crossing',
+  author: 'An Zero short story',
+  chapters: [
+    [
+      'The Crossing',
+      `At six the ferry slid across the bay. Through the glass I watched a gull ride the bow wave all the way to the pier.
+
+The island was smaller than I remembered. Someone had painted the steps blue. At the top, an old man was selling pears in paper bags, two to a bag.
+
+I asked about the path to the lighthouse. He pointed to a narrow break in the wall. “When the tide is out,” he said, “you can walk the whole way on the sand.”
+
+By the time I reached the first bend, the ferry was a white thread on the sea. I sat down to eat one of the pears. It was still cold from the morning air.
+
+In the bottom of the bag I found a brass key with a piece of blue wool tied around its neck. There was no mistaking that knot. As a child I had spent entire afternoons trying to tie it with one hand, and my sister had spent the same afternoons taking it apart.
+
+I looked back. The pier was empty. Beyond it, half hidden in the mist, the low green hills of the mainland looked almost close enough to touch.
+
+My sister had been gone for eleven years. It was exactly like her to arrange a thing like this and forget to say when.`,
+    ],
+    [
+      'The lower path',
+      `A little farther on, the track divided. There was a bicycle leaning on a gate, a bell on the handlebar and a map folded small enough to fit under the saddle.
+
+I knew the bicycle. Our father had built it out of two others. Green in front, red behind. Every summer we painted the whole thing black and every winter the salt got under the paint.
+
+The map showed a part of the island that no longer existed. Half of the western road had fallen into the sea while we were still at school. My sister used to say that the road was only taking the easy way down.
+
+I unfolded the paper on the gate. Someone had drawn a line in pencil along the lower path, the route we took home from swimming when we had sand in our shoes and wanted to leave them outside.
+
+At the end of the line, in letters so small I had to take my glasses off to read them, was the word LISTEN.
+
+I listened. Somewhere beyond the dunes a diesel engine coughed twice and caught. A wren ticked in a bush. The cables overhead carried a high thin note that rose and fell with the wind.
+
+Then, from somewhere below my feet, I heard a telephone ring.`,
+    ],
+    [
+      'A line in the sand',
+      `The sound came again. I put my ear to the gatepost and felt the little hammer striking the bell as clearly as if I had held it in my hand.
+
+On the seaward side of the wall, under a mat of ivy, I found the iron door of an old signal box. The key went in easily. A very large spider looked up at me from the mouthpiece of a very small telephone.
+
+“You took a long time,” said a voice.
+
+It was the old man from the pier. I could hear him twisting paper into a bag.
+
+“Is the light on?” he asked.
+
+I could see the lantern room through a gap in the dunes. Beyond it the sky had cleared. There was so much reflected sunlight in the glass that I could hardly make out the railings.
+
+“I can’t tell.”
+
+“Go up and see. Take the bike. Leave the key where you found it.”
+
+“In a bag of pears?”
+
+For a while neither of us spoke. Then I heard a wheezing noise and realised he was laughing.
+
+“In the box,” he said at last. “She always did that.”`,
+    ],
+    [
+      'The keeper’s house',
+      `By noon the tide had covered the sand. I rode the upper road, standing on the pedals for the last steep stretch. The bell rang of its own accord every time the front wheel found a stone.
+
+The keeper’s house was open. There were two cups on the draining board and a stack of newspapers on the kitchen table, each one folded to the shipping forecast. I recognised the chipped enamel on the blue cup.
+
+A calendar beside the stove showed the wrong month and the right day of the week. I turned it over. On the back, in my father’s careful hand, was a list of the names of boats.
+
+Ada. Little Current. North Star. One after another, every boat that had worked the crossing in the last forty years. There were dates against some of them. There was a drawing of a cat against one.
+
+Below them all, in my sister’s hand, was the name of the ferry I had taken that morning.
+
+I put the kettle on. It seemed the reasonable thing to do. While the water came to the boil, I counted the blue tiles on the wall. There were thirty-seven. I had been right all along.`,
+    ],
+    [
+      'The lens',
+      `The iron stairs to the lantern room were narrow and cold. A fine powder of rust came away on my palms.
+
+Up close, the lens was a room of its own. The glass bent the horizon into a hundred separate seas. In one of them I could see a fishing boat floating upside down above a white roof.
+
+The lamp was dark. Its cable lay coiled on the floor, tied with a piece of blue wool. Beside it stood a small wooden case with a handle and two shining catches.
+
+Inside the case was a tape recorder.
+
+I knew what it would sound like before I pressed the switch. There would be the hollow clunk of the microphone on the table, the scrape of a chair and my sister saying, very seriously, that this was a recording for the benefit of future generations.
+
+Instead there was wind. Three minutes of wind, a footstep, a little burst of static, and a voice I had almost forgotten.
+
+My own.
+
+“Are you ready?” I was saying. “Now count the seconds between the flashes.”`,
+    ],
+    [
+      'Soundings',
+      `We had been twelve and nine. For one whole summer we had made a record of the island by sound. Our father had lent us the machine on condition that we kept it away from water, a condition we had broken on the first day.
+
+I heard the bell at the schoolhouse. A pony eating an apple. Rain on the roof of the ferry shelter. My sister trying to whistle through the gap where a tooth had been.
+
+Between each recording a grown woman announced a place and a date. The voice was lower now, the vowels altered by years away. I knew it at once.
+
+At the bottom of the case I found a bundle of envelopes with stamps from cities on the other side of the world. The old man had kept them in order. Each contained a little square of tape and a note about where it belonged.
+
+The last envelope was still sealed.
+
+On the front she had written, “For the one who remembers how many blue tiles there are.”
+
+Outside, a long way off, the ferry sounded its horn. I had been on the island for six hours. For the first time I thought of missing the last boat.`,
+    ],
+    [
+      'Two voices',
+      `The envelope contained a ticket for the evening crossing and a photograph of the pier taken from the water. On the back was a telephone number.
+
+The signal in the lantern room was good. I stood with my forehead against the cold glass and listened to the long flat sound of a call going halfway around the world.
+
+“Thirty-seven,” I said when she answered.
+
+“Thirty-eight,” she said. “There’s one behind the stove.”
+
+We laughed. We were both still laughing when the connection broke. I called again. This time she answered on the first ring.
+
+There are conversations you spend years rehearsing. In mine I was always sitting in a quiet room with a door I could close. I had prepared a small number of very good sentences. I could remember none of them.
+
+I told her about the bicycle instead. She told me about a lemon tree she had planted outside her kitchen window. I asked if she still took sugar in her tea.
+
+When we had finished with all the small things, there was time enough for the rest.`,
+    ],
+    [
+      'Evening boat',
+      `On the way down I stopped in the kitchen and moved the stove an inch from the wall.
+
+The old man was waiting by the gate when I arrived with the bicycle. He held out a paper bag. This time I looked inside before I took it.
+
+“Only pears,” he said.
+
+We walked the last part together. The tide was going out again and the lower path had begun to show, a pale curve of sand running all the way to the lighthouse. He asked if I had found out about the lamp.
+
+“It’s disconnected.”
+
+“Good,” he said. “The new one’s on the breakwater. I was afraid somebody had gone and turned the old one on.”
+
+He waved from the end of the pier until the boat was well out in the channel. I went up on deck and held the little recorder over the rail, careful to loop the strap twice around my wrist.
+
+For the benefit of future generations, I recorded the sound of the crossing.
+
+Halfway home, above the steady churn of the engines, a gull began to call.`,
+    ],
+  ].map(([title, text]) => ({ title, text })),
+}
+const fixtureBook = {
+  id: 'fixture',
+  title: 'ARM test pages',
+  author: 'Rust bitmap renderer',
+  fixture: true,
+  chapters: [{ title: 'Synthetic test trace', text: '' }],
+}
+
+const $ = (s) => document.querySelector(s),
+  all = (s) => [...document.querySelectorAll(s)]
+const icons = {
+  light:
+    'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2.2M12 17h.01',
+  find: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  map: 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+  books: 'M4 4v16M8 4v16M12 5l2 15M16 4l5 15',
+  chart: 'M3 3v18h18M7 16v-5m6 5V5m6 11V8',
+  wifi: 'M2 8q10-8 20 0M5.5 12q6.5-5 13 0M9 16q3-2.5 6 0M12 20h.1',
+  plus: 'M12 4v16M4 12h16',
+  list: 'M4 6h.1M4 12h.1M4 18h.1M9 6h12M9 12h12M9 18h12',
+  down: 'M6 9l6 6 6-6',
+  bookmark: 'M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5z',
+  expand: 'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6',
+  activity: 'M2 12h5l3-9 4 18 3-9h5',
+  right: 'M9 5l7 7-7 7',
+  left: 'M15 5l-7 7 7 7',
+  x: 'M5 5l14 14M5 19L19 5',
+  reset: 'M3 10a9 9 0 1 1 2 8M3 4v6h6',
+  terminal: 'M3 6l6 6-6 6M12 18h8',
+  chip: 'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+  stack: 'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  eye: 'M2 12Q12-3 22 12 12 27 2 12M9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
+  screen: 'M3 3h18v14H3zM12 17v4M8 21h8',
+  save: 'M12 2v13l5-5m-5 5-5-5M3 16v5h18v-5',
+  pen: 'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  star: 'M12 2l2 8 8 2-8 2-2 8-2-8-8-2 8-2z',
+  moon: 'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11',
+}
+const icon = (name) =>
+  '<i><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+  icons[name] +
+  '"/></svg></i>'
+all('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)))
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  )
+// The simulator and inspection reader can run side by side without clobbering
+// each other's progress, themes or statistics in browsers sharing file origins.
+const isSimulator = document.body.hasAttribute('data-simulator')
+const storageKey = isSimulator ? 'inklab-sim1.' : 'inklab2.'
+function store(k, v) {
+  try {
+    localStorage.setItem(storageKey + k, JSON.stringify(v))
+    return true
+  } catch {
+    return false
+  }
+}
+function load(k, d) {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey + k)) ?? d
+  } catch {
+    return d
+  }
+}
+function download(name, data, type = 'text/plain;charset=utf-8') {
+  const a = document.createElement('a'),
+    url = URL.createObjectURL(new Blob([data], { type }))
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+const dlg = $('#dialog'),
+  modal = $('#modal')
+function show(title, body) {
+  $('#dialogTitle').textContent = title
+  modal.innerHTML = body
+  if (!dlg.open) dlg.showModal()
+  dlg.scrollTop = 0
+}
+$('#dismiss').onclick = () => dlg.close()
+dlg.addEventListener('click', (e) => {
+  if (e.target === dlg) {
+    const r = dlg.getBoundingClientRect()
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      dlg.close()
+  }
+})
+let notice
+function toast(msg) {
+  clearTimeout(notice)
+  $('#toast').textContent = msg
+  $('#toast').hidden = false
+  notice = setTimeout(() => ($('#toast').hidden = true), 3600)
+}
+function dateKey(d = new Date()) {
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-')
+}
+function choices(key, options) {
+  const saved = load(key, {})
+  const clean = {}
+  for (const [name, allowed] of Object.entries(options))
+    clean[name] = allowed.includes(saved[name]) ? saved[name] : allowed[0]
+  return clean
+}
+let pref = choices('prefs', {
+  size: [36, 30, 33, 40, 45, 51],
+  font: ['Georgia', 'Palatino', 'Arial'],
+  theme: ['paper', 'warm', 'night'],
+  mode: [5, 0, 1, 2, 3, 4],
+  slots: [7, 3, 5, 11, 21],
+  tracking: [true, false],
+})
+const themes = {
+  paper: ['#fffdf6', '#1b2724'],
+  warm: ['#f9edcf', '#3c2b19'],
+  night: ['#182621', '#e7e7d8'],
+}
+const kernel = new WebAssembly.Instance(
+  new WebAssembly.Module(Uint8Array.from(atob(binary), (c) => c.charCodeAt(0))),
+).exports
+const books = [builtIn, fixtureBook]
+let book = builtIn,
+  index = 0,
+  pages = [],
+  sectionStarts = [],
+  buffers = [],
+  requestVersion = 0
+const offset = (n) => Number.isSafeInteger(n) && n >= 0
+function activity(key) {
+  const rows = {}
+  for (const [id, v] of Object.entries(load(key, {}))) {
+    if (!v || typeof v !== 'object') continue
+    const counters = {
+      turns: offset(v.turns) ? v.turns : 0,
+      seconds: Number.isFinite(v.seconds) && v.seconds > 0 ? v.seconds : 0,
+    }
+    if (key === 'days') {
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(id)) rows[id] = counters
+    } else if (/^(?:crossing|plates|fixture|[a-f0-9]{64})$/.test(id)) {
+      rows[id] = {
+        ...counters,
+        pos: offset(v.pos) ? v.pos : 0,
+        pct: offset(v.pct) && v.pct <= 100 ? v.pct : 0,
+        marks: Array.isArray(v.marks) ? v.marks.filter(offset) : [],
+      }
+    }
+  }
+  return rows
+}
+let records = activity('records'),
+  days = activity('days'),
+  liveTime = 0,
+  currentView = 'reader',
+  last
+function record() {
+  return (records[book.id] ??= { pos: 0, pct: 0, marks: [], turns: 0, seconds: 0 })
+}
+// Merge this tab's changes with the last saved state. Closing an older tab
+// should not rewind a newer position or discard its bookmarks.
+function saveRows(key, local, snapshot) {
+  const remote = activity(key)
+  for (const id of Object.keys(snapshot)) if (!Object.hasOwn(local, id)) delete remote[id]
+  for (const [id, v] of Object.entries(local)) {
+    const base = snapshot[id]
+    if (!base) {
+      remote[id] = v
+      continue
+    }
+    const dest = remote[id]
+    if (!dest) continue
+    for (const name of ['turns', 'seconds']) {
+      const delta = v[name] - base[name]
+      if (delta !== 0) dest[name] = delta < 0 ? v[name] : dest[name] + delta
+    }
+    if (key !== 'records') continue
+    if (v.pos !== base.pos || v.pct !== base.pct) {
+      dest.pos = v.pos
+      dest.pct = v.pct
+    }
+    const oldMarks = new Set(base.marks),
+      marks = new Set(v.marks)
+    const result = new Set(dest.marks)
+    for (const n of oldMarks) if (!marks.has(n)) result.delete(n)
+    for (const n of marks) if (!oldMarks.has(n)) result.add(n)
+    v.marks = dest.marks = [...result]
+  }
+  if (store(key, remote)) return JSON.parse(JSON.stringify(local))
+  return snapshot
+}
+let savedRecords = JSON.parse(JSON.stringify(records)),
+  savedDays = JSON.parse(JSON.stringify(days))
+let savedPrefs = JSON.stringify(pref)
+function persist() {
+  savedRecords = saveRows('records', records, savedRecords)
+  savedDays = saveRows('days', days, savedDays)
+  if (JSON.stringify(pref) !== savedPrefs && store('prefs', pref)) savedPrefs = JSON.stringify(pref)
+}
+function track() {
+  const now = performance.now()
+  if (liveTime && currentView === 'reader' && pref.tracking) {
+    const dt = Math.min(180, (now - liveTime) / 1000)
+    record().seconds += dt
+    const day = (days[dateKey()] ??= { seconds: 0, turns: 0 })
+    day.seconds += dt
+  }
+  liveTime = document.hidden ? 0 : now
+}
+document.addEventListener('visibilitychange', () => {
+  track()
+  persist()
+})
+window.addEventListener('pagehide', () => {
+  track()
+  persist()
+})
+function paperCanvas(w = 1000, h = 1370) {
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  return cv
+}
+const measure = paperCanvas().getContext('2d')
+const bodyFont = () => pref.size + 'px ' + pref.font + ', serif'
+const chapterName = (i) => book.chapters[pages[i].chapter].title
+function paginate() {
+  pages = []
+  sectionStarts = []
+  if (book.fixture) {
+    sectionStarts.push(0)
+    pages = Array.from({ length: 1024 }, (_, i) => ({ pos: i, chapter: 0, lines: [] }))
+    return
+  }
+  measure.font = bodyFont()
+  const space = measure.measureText(' ').width,
+    lh = Math.round(pref.size * 1.48)
+  const widths = new Map()
+  function measureWord(word) {
+    const cached = widths.get(word)
+    if (cached !== undefined) return cached
+    const w = measure.measureText(word).width
+    if (widths.size < 8192) widths.set(word, w)
+    return w
+  }
+  let base = 0
+  book.chapters.forEach(({ title, text }, chapter) => {
+    sectionStarts.push(pages.length)
+    let page, y
+    function start(pos, first) {
+      page = { chapter, first, pos, lines: [] }
+      pages.push(page)
+      y = first ? (book.id === 'crossing' ? 640 : 296) : 155
+    }
+    start(base, true)
+    for (const para of text.matchAll(/[^\r\n]+/gu)) {
+      let line = '',
+        width = 0,
+        offset = 0
+      function flush() {
+        if (!line) return
+        if (y > 1246) start(offset, false)
+        page.lines.push({ line, y, pos: offset })
+        line = ''
+        width = 0
+        y += lh
+      }
+      for (const token of para[0].matchAll(/\S+/gu)) {
+        const word = token[0],
+          pos = base + para.index + token.index
+        const w = measureWord(word)
+        if (line && width + space + w > 820) flush()
+        if (w > 820) {
+          let cursor = pos
+          for (const ch of word) {
+            let cw = measure.measureText(ch).width
+            if (width + cw > 820) flush()
+            if (!line) offset = cursor
+            line += ch
+            width += cw
+            cursor += ch.length
+          }
+        } else {
+          if (!line) offset = pos
+          if (line) {
+            line += ' '
+            width += space
+          }
+          line += word
+          width += w
+        }
+      }
+      flush()
+      y += Math.floor(lh * 0.39)
+    }
+    base += text.length + 1
+  })
+}
+function pageFor(pos) {
+  let l = 0,
+    h = pages.length
+  while (l + 1 < h) {
+    const m = (l + h) >> 1
+    if (pages[m].pos <= pos) l = m
+    else h = m
+  }
+  return l
+}
+function clipped(c, text, width) {
+  let s = text.slice(0, 180)
+  if (c.measureText(s).width <= width) return s
+  while (s.length && c.measureText(s + '…').width > width) s = s.slice(0, -1)
+  return s + '…'
+}
+function drawPage(i, slot, native = false) {
+  const cv = (buffers[slot] ??= native ? paperCanvas(1264, 1680) : paperCanvas())
+  const c = cv.getContext('2d', { alpha: false })
+  if (book.fixture) {
+    const ptr = kernel.fixture(i + 1)
+    const bits = new Uint8Array(kernel.memory.buffer, ptr, 265440)
+    const full = native ? cv : paperCanvas(1264, 1680),
+      fc = full.getContext('2d')
+    const img = fc.createImageData(1264, 1680),
+      pix = new Uint32Array(img.data.buffer)
+    for (let j = 0; j < pix.length; j++)
+      pix[j] = bits[j >> 3] & (128 >> (j % 8)) ? 0xffffffff : 0xff000000
+    fc.putImageData(img, 0, 0)
+    if (native) return
+    c.fillStyle = 'white'
+    c.fillRect(0, 0, 1000, 1370)
+    c.drawImage(full, 0, 20, 1000, 1329)
+    return
+  }
+  if (native) c.setTransform(1264 / 1000, 0, 0, 1680 / 1370, 0, 0)
+  const p = pages[i],
+    name = chapterName(i),
+    [paper, ink] = themes[native ? 'paper' : pref.theme]
+  c.fillStyle = paper
+  c.fillRect(0, 0, 1000, 1370)
+  c.fillStyle = ink
+  c.textAlign = 'center'
+  if (p.first) {
+    let y = 99
+    if (book.id === 'crossing') {
+      c.save()
+      c.translate(80, 53)
+      engraving(c, p.chapter + 1, ink, paper)
+      c.restore()
+      y = 453
+    }
+    c.fillStyle = ink
+    c.font = '500 21px -apple-system, sans-serif'
+    c.letterSpacing = '5px'
+    c.fillText('CHAPTER ' + String(p.chapter + 1).padStart(2, '0'), 500, y)
+    c.letterSpacing = '-2px'
+    let fs = 86
+    do {
+      c.font = fs + 'px Georgia, serif'
+      fs -= 2
+    } while (fs > 43 && c.measureText(name).width > 834)
+    c.fillText(clipped(c, name, 840), 500, y + 97)
+  } else {
+    c.letterSpacing = '3px'
+    c.font = '21px -apple-system, sans-serif'
+    c.globalAlpha = 0.7
+    c.fillText(clipped(c, name.toUpperCase(), 830), 500, 65)
+    c.globalAlpha = 1
+  }
+  c.letterSpacing = '0px'
+  c.font = bodyFont()
+  c.textAlign = 'left'
+  for (const { line, y } of p.lines) c.fillText(line, 90, y, 820)
+  c.font = '25px Georgia,serif'
+  c.textAlign = 'center'
+  c.fillText(String(i + 1), 500, 1313)
+}
+
+// An engraving drawn from lines, ink stippling and a repeatable pseudo-random seed.
+// All coordinates are in the 840 by 340 illustration viewport.
+function engraving(c, seed = 1, ink = '#202d2a', paper = '#fffdf6') {
+  let n = seed * 7919 + 31
+  const rand = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296
+  const line = (x, y, u, v, w = 1, a = 1) => {
+    c.globalAlpha = a
+    c.lineWidth = w
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(u, v)
+    c.stroke()
+  }
+  const shape = (points, color = ink, edge = 0) => {
+    c.globalAlpha = 1
+    c.fillStyle = color
+    c.beginPath()
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)))
+    c.closePath()
+    c.fill()
+    if (edge) {
+      c.lineWidth = edge
+      c.stroke()
+    }
+  }
+  const oval = (x, y, r, color = ink) => {
+    c.globalAlpha = 1
+    c.fillStyle = color
+    c.beginPath()
+    c.arc(x, y, r, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.save()
+  c.strokeStyle = ink
+  c.lineCap = 'round'
+  c.lineJoin = 'round'
+  c.beginPath()
+  c.rect(0, 0, 840, 340)
+  c.clip()
+  const sun = 259 + (seed % 3) * 32
+  // A stippled sky and distant headland
+  for (let i = 0; i < 11500; i++) {
+    const x = rand() * 840,
+      y = rand() * 202
+    if (y < 14 + 24 * Math.sin(x * 0.013) + 25 * rand() || x < rand() * 58 || 840 - x < rand() * 60)
+      continue
+    line(x, y, x + rand() * 1.4, y, 0.8 + rand(), 0.16 + rand() * 0.32)
+  }
+  for (let i = 0; i < 210; i++) {
+    const x = rand() * 790 + 25,
+      y = 70 + rand() * 129
+    if (Math.sin(x / 83 + y / 17) + Math.sin(x / 150 - y / 9) > 0.3)
+      line(x, y, x + rand() * 50, y, rand() * 1.3, 0.39)
+  }
+  oval(sun, 119, 55, paper)
+  for (let j = -54; j <= 54; j += 3) {
+    const d = Math.sqrt(55 * 55 - j * j)
+    line(sun - d, 119 + j, sun + d, 119 + j, 1.2, 0.28 + j / 290)
+  }
+  for (let i = 0; i < 2; i++) {
+    const base = 199 + i * 9
+    for (let x = 0; x < 840; x += 2.4) {
+      const h = 14 + 13 * Math.sin(x * 0.018 + seed + i * 5) + Math.sin(x * 0.065) * 4 + rand() * 4
+      const d = Math.min(1, Math.abs(x - 345) / 200)
+      line(x, base, x + 4, base - h * d, 1.6, i === 0 ? 0.23 : 0.58)
+    }
+  }
+  line(0, 209, 840, 209, 2)
+  // Waves, with light reflected just below the sun
+  for (let i = 0; i < 1670; i++) {
+    let y = 210 + rand() * 130,
+      x = rand() * 840
+    if (x < rand() * 50 || 840 - x < rand() * 40 || y > 338 - rand() * 24) continue
+    const glint = Math.abs(x - sun) < (y - 130) * rand() * 0.48
+    if (glint && rand() < 0.83) continue
+    line(
+      x,
+      y,
+      x + (4 + rand() * 30) * (y / 285),
+      y + rand() * 1.2 - 0.6,
+      (0.35 + rand() * 2.6) * (y / 290),
+      0.42 + rand() * 0.57,
+    )
+  }
+  // Distant sloop
+  const sx = 135 + (seed % 4) * 29,
+    sy = 240
+  line(sx, sy - 50, sx, sy, 1.7)
+  shape(
+    [
+      [sx - 1, sy - 48],
+      [sx - 1, sy - 7],
+      [sx - 27, sy - 7],
+    ],
+    paper,
+    1,
+  )
+  shape([
+    [sx + 3, sy - 39],
+    [sx + 18, sy - 7],
+    [sx + 3, sy - 7],
+  ])
+  shape([
+    [sx - 26, sy - 4],
+    [sx + 25, sy - 4],
+    [sx + 17, sy + 3],
+    [sx - 20, sy + 3],
+  ])
+  // Bluff and rows of tilted cuts
+  const bluff = [
+    [368, 290],
+    [393, 266],
+    [447, 251],
+    [476, 217],
+    [513, 205],
+    [532, 188],
+    [591, 178],
+    [648, 182],
+    [686, 166],
+    [718, 163],
+    [740, 171],
+    [765, 163],
+    [799, 148],
+    [840, 142],
+    [840, 306],
+    [533, 302],
+  ]
+  shape(bluff)
+  c.save()
+  c.clip()
+  c.strokeStyle = paper
+  for (let i = 0; i < 1500; i++) {
+    const x = 360 + rand() * 490,
+      y = 137 + rand() * 174
+    const d = rand() * 33 + 1
+    if (Math.sin(x / 21 + Math.sin(y / 45) * 3) + rand() > 0.15)
+      line(x, y, x + d * 0.74, y - d, rand() * 1.5 + 0.5, 0.35 + rand() * 0.59)
+  }
+  for (let i = 0; i < 270; i++) {
+    const x = 360 + rand() * 480,
+      y = 155 + rand() * 148
+    line(x, y, x + rand() * 30, y - rand() * 8, 1.3, 0.67)
+  }
+  c.restore()
+  for (let i = 0; i < 48; i++) {
+    let x = 315 + rand() * 514,
+      y = 282 + rand() * 32,
+      d = 4 + rand() * 24
+    shape([
+      [x - d, y],
+      [x - d * 0.3, y - d * 0.36],
+      [x + d * 0.5, y - d * 0.27],
+      [x + d, y],
+      [x + 0.15 * d, y + 3],
+    ])
+    line(x - d * 0.4, y - d * 0.29, x + d * 0.35, y - d * 0.23, 1.5, 0.5)
+  }
+  // Lightkeeper's cottage
+  shape(
+    [
+      [651, 146],
+      [690, 146],
+      [690, 176],
+      [651, 181],
+    ],
+    paper,
+    2.5,
+  )
+  shape([
+    [645, 149],
+    [655, 132],
+    [689, 132],
+    [700, 149],
+  ])
+  for (const x of [658, 671, 683])
+    shape([
+      [x, 155],
+      [x + 5, 155],
+      [x + 5, 167],
+      [x, 167],
+    ])
+  // Tower, lantern and gallery
+  c.save()
+  c.translate(606, 0)
+  shape(
+    [
+      [-31, 184],
+      [-17, 76],
+      [17, 76],
+      [32, 184],
+    ],
+    paper,
+    3,
+  )
+  shape([
+    [7, 77],
+    [17, 77],
+    [32, 184],
+    [12, 184],
+  ])
+  for (let y = 82; y < 185; y += 3.1) {
+    const w = 17 + (y - 76) * 0.13
+    line(-w, y, -w + rand() * 12, y - 2, 1.1, 0.8)
+    line(-1 - rand() * 8, y, w, y - 4, 1.2, 0.85)
+  }
+  for (const y of [96, 126, 156])
+    shape([
+      [-7, y],
+      [-2, y],
+      [-2, y + 10],
+      [-7, y + 10],
+    ])
+  shape([
+    [-20, 81],
+    [-28, 72],
+    [28, 72],
+    [20, 81],
+  ])
+  shape(
+    [
+      [-15, 71],
+      [-15, 46],
+      [15, 46],
+      [15, 71],
+    ],
+    paper,
+    2.8,
+  )
+  for (let j = -12; j <= 13; j += 8) line(j, 45, j, 71, 2)
+  for (let j = -25; j <= 26; j += 5) line(j, 63, j, 72, 1.4)
+  line(-26, 63, 26, 63, 2)
+  shape([
+    [-21, 46],
+    [-4, 32],
+    [4, 32],
+    [21, 46],
+  ])
+  line(0, 32, 0, 19, 2.4)
+  oval(0, 21, 3)
+  c.restore()
+  for (const [x, y, r] of [
+    [424, 92, 16],
+    [462, 74, 11],
+    [483, 89, 7],
+    [89, 136, 7],
+    [105, 123, 11],
+  ]) {
+    c.globalAlpha = 1
+    c.beginPath()
+    c.moveTo(x - r, y - 4)
+    c.quadraticCurveTo(x - r * 0.34, y - 6, x, y + 3)
+    c.quadraticCurveTo(x + r * 0.4, y - 5, x + r, y - 3)
+    c.lineWidth = r * 0.18
+    c.stroke()
+  }
+  c.restore()
+}
+
+// Books are inert, normalized Unicode text. Never attach publisher DOM to the page.
+// Parse only XML metadata and linear spine XHTML. Enforce limits on actual inflated
+// output as well as the sizes in the central directory.
+const MiB = 1048576
+function checked(ok, message = 'The EPUB container is incomplete or unsupported.') {
+  if (!ok) throw new Error(message)
+}
+const utf8 = new TextDecoder('utf-8', { fatal: true })
+function xml(source) {
+  checked(!/<!ENTITY|<!DOCTYPE[^>]*\[/i.test(source), 'Internal XML declarations are unsupported.')
+  const doc = new DOMParser().parseFromString(
+    source.replace(/<!DOCTYPE[^>]*>/i, '').replace(/&nbsp;/g, '&#160;'),
+    'application/xml',
+  )
+  checked(!doc.querySelector('parsererror'), 'Cannot read the XML in this EPUB.')
+  return doc
+}
+function nodes(root, name) {
+  return [...root.getElementsByTagNameNS('*', name)]
+}
+function clean(s) {
+  return (s || '').replace(/\s+/gu, ' ').trim()
+}
+function zipPath(base, link) {
+  checked(link && !/^[a-zA-Z]+:|^[\\/]|\\/.test(link))
+  const segments = base.split('/').slice(0, -1)
+  for (const part of decodeURIComponent(link.split('#')[0]).split('/')) {
+    if (part === '..') {
+      checked(segments.length)
+      segments.pop()
+    } else if (part !== '.' && part) segments.push(part)
+  }
+  return segments.join('/')
+}
+function zip(bytes) {
+  const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
+  const u16 = (i) => d.getUint16(i, true),
+    u32 = (i) => d.getUint32(i, true)
+  let i = bytes.length - 22
+  for (; i >= Math.max(0, bytes.length - 65557); --i)
+    if (u32(i) === 0x06054b50 && i + 22 + u16(i + 20) === bytes.length) break
+  checked(i >= 0 && u32(i) === 0x06054b50 && u32(i + 4) === 0)
+  const n = u16(i + 10)
+  checked(n > 0 && n <= 4096 && u16(i + 8) === n)
+  const dir = new Map()
+  i = u32(i + 16)
+  for (let j = 0; j < n; j++) {
+    checked(u32(i) === 0x02014b50)
+    const key = utf8.decode(bytes.slice(i + 46, i + 46 + u16(i + 28)))
+    checked(!dir.has(key) && !key.includes('\0'))
+    dir.set(key, {
+      flags: u16(i + 8),
+      method: u16(i + 10),
+      start: u32(i + 42),
+      size: u32(i + 20),
+      raw: u32(i + 24),
+      crc: u32(i + 16),
+    })
+    i += 46 + u16(i + 28) + u16(i + 30) + u16(i + 32)
+  }
+  const crc = Uint32Array.from({ length: 256 }, (_, i) => {
+    let a = i
+    for (let k = 0; k < 8; k++) a = a & 1 ? (a >>> 1) ^ 0xedb88320 : a >>> 1
+    return a
+  })
+  let left = 14 * MiB
+  return async (key) => {
+    const e = dir.get(key)
+    checked(e && u32(e.start) === 0x04034b50)
+    checked(
+      !(e.flags & 1) && [0, 8].includes(e.method),
+      'Only unencrypted stored or Deflate EPUB text is supported.',
+    )
+    checked(e.raw <= Math.min(3 * MiB, left), 'This book exceeds the decompressed text limit.')
+    const start = e.start + 30 + u16(e.start + 26) + u16(e.start + 28)
+    checked(start + e.size <= bytes.length)
+    const raw = bytes.subarray(start, start + e.size)
+    const stream = new Blob([raw]).stream()
+    const reader = (
+      e.method === 8 ? stream.pipeThrough(new DecompressionStream('deflate-raw')) : stream
+    ).getReader()
+    let written = 0,
+      valueCrc = -1
+    const out = new Uint8Array(e.raw)
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (value.length + written > e.raw) {
+        await reader.cancel()
+        throw new Error('EPUB data exceeds its declared size.')
+      }
+      out.set(value, written)
+      written += value.length
+      left -= value.length
+      for (const v of value) valueCrc = (valueCrc >>> 8) ^ crc[(valueCrc ^ v) & 255]
+    }
+    checked(
+      written === e.raw && (valueCrc ^ -1) >>> 0 === e.crc,
+      'This book failed its integrity check.',
+    )
+    return utf8.decode(out)
+  }
+}
+async function epub(bytes) {
+  const get = zip(bytes)
+  checked((await get('mimetype')).trim() === 'application/epub+zip')
+  const container = xml(await get('META-INF/container.xml'))
+  const path = nodes(container, 'rootfile')[0]?.getAttribute('full-path')
+  const opf = xml(await get(path)),
+    manifest = new Map()
+  for (const item of nodes(opf, 'item')) manifest.set(item.getAttribute('id'), item)
+  const chapters = []
+  const spine = nodes(opf, 'itemref')
+  checked(spine.length <= 512, 'At most 512 spine entries are supported.')
+  let total = 0
+  for (const ref of spine) {
+    const item = manifest.get(ref.getAttribute('idref'))
+    if (!item || !['application/xhtml+xml', 'text/html'].includes(item.getAttribute('media-type')))
+      continue
+    const section = xml(await get(zipPath(path, item.getAttribute('href'))))
+    const body = nodes(section, 'body')[0]
+    if (!body) continue
+    for (const node of [...body.getElementsByTagName('*')]) {
+      if (
+        [
+          'script',
+          'style',
+          'svg',
+          'math',
+          'iframe',
+          'object',
+          'template',
+          'noscript',
+          'audio',
+          'video',
+          'canvas',
+        ].includes(node.localName.toLowerCase())
+      )
+        node.remove()
+      else if (
+        ['br', 'p', 'h1', 'h2', 'h3', 'h4', 'li', 'blockquote', 'section', 'div', 'tr'].includes(
+          node.localName,
+        )
+      )
+        node.after('\n')
+    }
+    const head = nodes(body, 'h1')[0] || nodes(body, 'h2')[0]
+    const title =
+      clean(head?.textContent || nodes(section, 'title')[0]?.textContent).slice(0, 160) ||
+      'Section ' + (chapters.length + 1)
+    head?.remove()
+    const text = body.textContent.split('\n').map(clean).filter(Boolean).join('\n')
+    total += text.length
+    checked(total <= 2000000, 'The book exceeds the two-million-character limit.')
+    if (text) chapters.push({ title, text })
+  }
+  checked(chapters.length, 'No readable XHTML chapters found. Use a reflowable, DRM-free book.')
+  return {
+    chapters,
+    title: clean(nodes(opf, 'title')[0]?.textContent).slice(0, 150),
+    author: clean(nodes(opf, 'creator')[0]?.textContent).slice(0, 140) || 'Imported EPUB',
+  }
+}
+async function bookStore(op, arg) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(isSimulator ? 'inklab-simulator-v1' : 'inklab-reader-v1', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('books', { keyPath: 'id' })
+    req.onerror = () => reject(req.error)
+    req.onsuccess = () => {
+      const db = req.result,
+        tx = db.transaction('books', op === 'getAll' ? 'readonly' : 'readwrite')
+      const result = tx.objectStore('books')[op](arg)
+      tx.oncomplete = () => {
+        db.close()
+        resolve(result.result)
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(tx.error)
+      }
+    }
+  })
+}
+let importing = false
+async function importBook(file) {
+  if (!file || importing) return
+  importing = true
+  try {
+    checked(file.size && file.size <= 12 * MiB, 'Choose a nonempty TXT or EPUB up to 12 MiB.')
+    checked(/\.(txt|epub)$/i.test(file.name), 'Choose a .txt or .epub file.')
+    toast('Opening book…')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) =>
+      v.toString(16).padStart(2, '0'),
+    ).join('')
+    const existing = books.find((b) => b.id === id)
+    if (existing) {
+      openBook(existing)
+      toast('Opened from your library')
+      return
+    }
+    const fallback = file.name.replace(/\.[^.]+$/, '').slice(0, 150)
+    let b
+    if (/\.txt$/i.test(file.name)) {
+      const text = utf8.decode(bytes).trim()
+      checked(
+        text.length && text.length <= 2000000 && !text.includes('\0'),
+        'Choose UTF-8 text up to two million characters.',
+      )
+      b = { title: fallback, author: 'Imported text', chapters: [{ title: fallback, text }] }
+    } else b = await epub(bytes)
+    b.id = id
+    b.title = b.title || fallback
+    for (const section of b.chapters) {
+      for (const word of section.text.matchAll(/\S+/gu)) {
+        checked(word[0].length <= 16384, 'This book contains an unusually long word.')
+      }
+    }
+    books.push(b)
+    openBook(b)
+    try {
+      await bookStore('put', b)
+      toast('Saved in this browser only')
+    } catch {
+      toast('Opened for this session. Browser storage is unavailable.')
+    }
+  } catch (e) {
+    show(
+      'Couldn’t open this book',
+      '<p>' +
+        esc(e.message) +
+        '</p><p>Try UTF-8 plain text or a text-based, DRM-free EPUB. Your current book stays in the library.</p>',
+    )
+  } finally {
+    importing = false
+  }
+}
+function choose() {
+  dlg.close()
+  $('#upload').value = ''
+  $('#upload').click()
+}
+$('#upload').onchange = (e) => importBook(e.target.files[0])
+document.addEventListener('dragover', (e) => {
+  e.preventDefault()
+  $('#drop').hidden = false
+})
+document.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) $('#drop').hidden = true
+})
+document.addEventListener('drop', (e) => {
+  e.preventDefault()
+  $('#drop').hidden = true
+  dlg.close()
+  importBook(e.dataTransfer.files[0])
+})
+function wireless() {
+  show(
+    'Wireless inbox',
+    '<p>Send a book to this Mac over trusted Wi-Fi. The inbox is off until you start it from the Zero project folder.</p><h3>1 &nbsp; Pair your phone</h3><p>Replace the sample address with this Mac’s private Wi-Fi IPv4 address. Run in Terminal with Python 3.11+, OpenSSL and Swift.</p><code>python3 transfer.py --lan 192.168.1.42 --qr</code><h3>2 &nbsp; Send one book</h3><p>Scan the terminal QR. Verify the full certificate fingerprint against the Mac before trusting the page. If you cannot verify it, use the pinned computer sender in docs/transfer.md instead. The receiver closes after one file or five minutes.</p><h3>3 &nbsp; Open the download</h3><p>Choose your book under Downloads → Zero Inbox. Only open trusted files. Text and progress are saved in this browser.</p><button class="primary" data-action="open">Choose received book</button>',
+  )
+}
+document.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-action]')?.dataset.action
+  if (act === 'open') choose()
+  if (act === 'transfer') wireless()
+})
+
+// Source of truth for the simulator and the lossless grayscale PDF. Coordinates
+// are source pixels. The Kindle PDF viewer may scale the page to fit its viewport.
+const plateNames = Object.freeze([
+  'The Crossing', 'Type ladder', 'Gray steps', 'Fine lines',
+  'Checkerboard', 'White field', 'Inverse checker', 'White field II',
+])
+
+function drawPlate(ctx, number) {
+  if (!Number.isInteger(number) || number < 1 || number > plateNames.length)
+    throw new RangeError('Unknown display plate')
+  const c = ctx
+  const serif = 'Georgia, "Times New Roman", serif'
+  const mono = 'Menlo, "Courier New", monospace'
+  const sans = 'Arial, sans-serif'
+  const box = (x, y, w, h, value = 0) => {
+    c.fillStyle = 'rgb(' + [value, value, value].join(',') + ')'
+    c.fillRect(x, y, w, h)
+  }
+  function label(s, x, y, size, family = sans, align = 'left', weight = 400, gray = 0) {
+    c.fillStyle = 'rgb(' + [gray, gray, gray].join(',') + ')'
+    c.font = weight + ' ' + size + 'px ' + family
+    c.textAlign = align
+    c.fillText(s, x, y)
+  }
+  function paragraph(s, y) {
+    const size = 40
+    c.font = size + 'px ' + serif
+    let line = ''
+    for (const word of s.split(/\s+/)) {
+      const trial = line ? line + ' ' + word : word
+      if (line && c.measureText(trial).width > 1064) {
+        label(line, 100, y, size, serif)
+        line = word
+        y += 54
+      } else line = trial
+    }
+    label(line, 100, y, size, serif)
+    return y + 76
+  }
+  const n = String(number).padStart(2, '0')
+  c.save()
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.globalAlpha = 1
+  c.globalCompositeOperation = 'source-over'
+  c.textBaseline = 'alphabetic'
+  box(0, 0, 1264, 1680, 255)
+  // Four ink bars, a miniature step wedge.
+  for (let i = 0; i < 4; i++) box(88 + 13 * i, 70, 10, 32, 51 * i)
+  label('ZERO', 158, 98, 30, sans, 'left', 700)
+  label('DISPLAY TEST', 308, 98, 28, mono)
+  label(n + ' / 08', 1176, 98, 28, mono, 'right')
+  box(88, 132, 1088, 2)
+  label(plateNames[number - 1], 88, 252, 92, serif)
+  const sub = [
+    'A reading sample with fine pen strokes and light shading.',
+    'Start at the bottom. Find the smallest line you can read easily.',
+    'Count the pairs of neighboring tones you can tell apart.',
+    'Look for merged lines or bands. Keep the same zoom throughout.',
+    'Study the squares for five seconds, then turn one page.',
+    'Look for traces of the previous squares inside the four marks.',
+    'Study the reversed pattern for five seconds, then turn one page.',
+    'Check whether the faint pattern has switched sides.',
+  ]
+  label(sub[number - 1], 92, 316, 33)
+  if (number === 1) {
+    c.save()
+    c.translate(88, 343)
+    c.scale(1088 / 840, 1088 / 840)
+    engraving(c, 1, '#000000', '#ffffff')
+    c.restore()
+    let baseline = 873
+    for (const p of builtIn.chapters[0].text.split('\n\n').slice(0, 3))
+      baseline = paragraph(p, baseline)
+  } else if (number === 2) {
+    const text = 'A white thread on the sea.'
+    for (let i = 0; i < 8; i++) {
+      const y = 431 + i * 138, size = 24 + i * 6
+      label(String(size) + ' px', 92, y, 28, mono)
+      label(text, 308, y, size, serif)
+      box(88, y + 46, 1088, 2, 204)
+    }
+    label('SOURCE PIXELS', 92, 1522, 26, mono)
+    label('Georgia  /  regular', 1176, 1522, 26, mono, 'right')
+  } else if (number === 3) {
+    // The labels are the assigned 8-bit values, proceeding in reading order.
+    for (let i = 0; i < 16; i++) {
+      const x = 88 + (i % 4) * 276, y = 392 + Math.floor(i / 4) * 226
+      box(x, y, 260, 170, i * 17)
+      if (i === 15) {
+        c.strokeStyle = '#999'
+        c.lineWidth = 2
+        c.strokeRect(x + 1, y + 1, 258, 168)
+      }
+      label(String(i * 17).padStart(3, '0'), x + 130, y + 206, 27, mono, 'center')
+    }
+    label('SAME 16 STEPS', 88, 1372, 26, mono)
+    label('DARK TO LIGHT', 1176, 1372, 26, mono, 'right')
+    for (let i = 0; i < 16; i++) box(88 + i * 68, 1404, 68, 116, i * 17)
+  } else if (number === 4) {
+    label('WIDTH', 88, 410, 26, mono)
+    label('VERTICAL', 470, 410, 26, mono, 'center')
+    label('HORIZONTAL', 949, 410, 26, mono, 'center')
+    ;[1, 2, 3, 4, 6, 8, 12].forEach((w, i) => {
+      const y = 444 + i * 158
+      label(String(w) + ' px', 92, y + 65, 28, mono)
+      for (let x = 0; x + w <= 432; x += w * 2) box(254 + x, y, w, 112)
+      for (let t = 0; t + w <= 112; t += w * 2) box(733, y + t, 432, w)
+    })
+  } else {
+    const x0 = 140, y0 = 410, unit = 164, side = unit * 6
+    if (number % 2 === 1) {
+      for (let row = 0; row < 6; row++)
+        for (let col = 0; col < 6; col++)
+          if ((row + col) % 2 === (number === 5 ? 0 : 1))
+            box(x0 + col * unit, y0 + row * unit, unit, unit)
+    }
+    for (const x of [x0 - 19, x0 + side + 16])
+      for (const y of [y0 - 19, y0 + side + 16]) {
+        box(x, y, 3, y > y0 ? -40 : 43)
+        box(x, y, x > x0 ? -40 : 43, 3)
+      }
+    const note = number % 2 ? '6 × 6 squares   /   164 px each' : 'This entire field should be white.'
+    label(note, 632, 1504, 33, serif, 'center')
+  }
+  box(88, 1560, 1088, 2)
+  const foot = ['READING', 'LEGIBILITY', 'TONAL RANGE', 'RESOLUTION',
+    'RETENTION  A', 'RESIDUE  A', 'RETENTION  B', 'RESIDUE  B']
+  label(foot[number - 1], 88, 1616, 26, mono)
+  label('1264 × 1680', 1176, 1616, 26, mono, 'right')
+  c.restore()
+}
+
+// Optical approximation, independent of the page cache and the measured IPC path.
+// Displayed reflectance and the last commanded gray level are different states.
+// A partial update leaves unchanged pixels alone, including their older residual.
+const W = 1264,
+  H = 1680
+const frame = paperCanvas(W, H)
+const paint = frame.getContext('2d', { alpha: false, willReadFrequently: true })
+const panel = (() => {
+  const screen = $('#screen')
+  const output = screen.getContext('2d', { alpha: false })
+  const image = output.createImageData(W, H)
+  const rgb = new Uint32Array(image.data.buffer)
+  const pixels = W * H
+  const reflectance = new Uint8Array(pixels)
+  let commanded = new Uint8Array(pixels)
+  let spare = new Uint8Array(pixels)
+  const grays = Uint32Array.from(
+    { length: 256 },
+    (_, i) => 0xff000000 | ((25 + Math.round(i * 0.9)) * 0x10101),
+  )
+  const tones = Uint8Array.from(
+    { length: 256 },
+    (_, i) => 17 * Math.max(0, Math.min(15, Math.round(((i - 30) * 15) / 220))),
+  )
+  const linear = Uint8Array.from({ length: 256 }, (_, i) => 17 * Math.round(i / 17))
+  let pendingFull = false
+  let started = false,
+    timer,
+    latest = 0,
+    lastFlash = -Infinity,
+    turns = 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const midpoint = (r, b) => (b < r ? r + 3 * b : 3 * r + b) >> 2
+  const reversal = (r) => 212 - ((r * 173) >> 8)
+  // Recover the visible phase only on interruption, before reusing the target.
+  // A pixel left alone by the old write retains its original ghost history.
+  function keepPreview() {
+    const phase = screen.dataset.phase
+    if (phase === 'erase') {
+      reflectance.fill(232)
+      commanded.fill(232)
+    } else if (phase === 'invert') {
+      for (let i = 0; i < pixels; i++) commanded[i] = reflectance[i] = reversal(reflectance[i])
+    } else {
+      for (let i = 0; i < pixels; i++) {
+        if (commanded[i] !== spare[i])
+          commanded[i] = reflectance[i] = midpoint(reflectance[i], spare[i])
+      }
+    }
+  }
+  function light() {
+    const dark = document.body.classList.contains('dark')
+    const ambient = dark ? 32 : 196
+    const level = state === 'sleep' ? 0 : lamp.brightness / 24
+    const warmth = lamp.warmth / 24
+    const base = ambient + (252 - ambient) * Math.pow(level, 0.65)
+    const warm = (dark ? 1 : 0.68) * warmth * Math.sqrt(level)
+    $('#glass').style.backgroundColor =
+      'rgb(' +
+      [base, base * (0.997 - 0.2 * warm), base * (0.966 - 0.47 * warm)].map(Math.round).join(',') +
+      ')'
+  }
+  function draw(mode = 'ui') {
+    light()
+    const data = paint.getImageData(0, 0, W, H).data
+    const invert = lamp.invert && state !== 'sleep'
+    const before = commanded,
+      target = spare
+    const palette = book.plates ? linear : tones
+    const animate = started && lamp.motion && !reduced.matches
+    let first = 0
+    if (timer !== undefined) {
+      // An identical repaint keeps the original deadline. A full refresh
+      // request still upgrades a partial write, even with the same image.
+      if (animate && (mode !== 'full' || pendingFull)) {
+        for (; first < pixels; first++) {
+          const v = palette[data[first * 4 + 1]]
+          if (target[first] !== (invert ? 255 - v : v)) break
+        }
+        if (first === pixels) return
+      }
+      clearTimeout(timer)
+      keepPreview()
+    }
+    const id = ++latest
+    // Source drawings are neutral ink on white or the reader's near-neutral ivory.
+    for (let i = first; i < pixels; i++) {
+      const v = palette[data[i * 4 + 1]]
+      target[i] = invert ? 255 - v : v
+    }
+    const page = mode === 'page'
+    if (page) turns++
+    // A canceled refresh still owes a clean write, even if the user has
+    // already moved to another page or opened a menu.
+    const full = pendingFull || !started || mode === 'full' || (page && turns >= lamp.interval)
+    pendingFull = full
+    if (full) turns = 0
+    const flash = full && animate && performance.now() - lastFlash > 850
+    const gain = [0.005, 0.021, 0.085][lamp.ghost]
+    const delay = mode === 'ui' ? 76 : lamp.speed
+    const kind = full ? 'full' : page ? 'partial' : 'controls'
+    screen.dataset.refresh = kind
+    screen.dataset.phase = 'writing'
+    screen.dataset.updates = String(id)
+    // Each scheduled phase runs at most once. Bursts of input replace the pending
+    // target, never drawing a superseded page after the latest one has settled.
+    const show = () => output.putImageData(image, 0, 0)
+    function finish() {
+      if (id !== latest) return
+      for (let i = 0; i < pixels; i++) {
+        const b = target[i],
+          a = before[i],
+          r = reflectance[i]
+        const v = full
+          ? b
+          : a === b
+            ? r
+            : Math.max(
+                0,
+                Math.min(
+                  255,
+                  Math.round(b + (a - b) * (b > a ? gain : gain * 0.45) + (r - a) * 0.38),
+                ),
+              )
+        reflectance[i] = v
+        rgb[i] = grays[v]
+      }
+      show()
+      commanded = target
+      spare = before
+      started = true
+      pendingFull = false
+      timer = undefined
+      screen.dataset.phase = 'settled'
+    }
+    if (!animate) {
+      finish()
+      return
+    }
+    if (flash) {
+      lastFlash = performance.now()
+      // Muted polarity reversal, followed by an erase and a clean write.
+      for (let i = 0; i < pixels; i++) rgb[i] = grays[reversal(reflectance[i])]
+      show()
+      screen.dataset.phase = 'invert'
+      timer = setTimeout(
+        () => {
+          if (id !== latest) return
+          rgb.fill(grays[232])
+          show()
+          screen.dataset.phase = 'erase'
+          timer = setTimeout(finish, Math.max(68, delay * 0.62))
+        },
+        Math.max(76, delay * 0.7),
+      )
+    } else {
+      // Blackening pixels lead whitening pixels. No scrolling or sliding sheets.
+      for (let i = 0; i < pixels; i++) {
+        const r = reflectance[i],
+          b = target[i]
+        rgb[i] = grays[before[i] === b ? r : midpoint(r, b)]
+      }
+      show()
+      timer = setTimeout(finish, delay)
+    }
+  }
+  return { draw, light }
+})()
+
+// The screen, menus and sleep cover all use the same physical pixel grid.
+// Transparent native controls give keyboard users the same targets as taps.
+const lamp = choices('lamp', {
+  brightness: [12, ...Array.from({ length: 25 }, (_, i) => i)],
+  warmth: [5, ...Array.from({ length: 25 }, (_, i) => i)],
+  speed: [135, 65, 290],
+  interval: [6, 1, 12],
+  ghost: [1, 0, 2],
+  invert: [false, true],
+  motion: [true, false],
+})
+let state = 'page',
+  returnState = 'page',
+  section = 0,
+  idleHandle,
+  down,
+  pageAfterWake = 'page'
+const plateBook = {
+  id: 'plates',
+  title: 'Display test',
+  author: 'Eight grayscale test pages',
+  plates: true,
+  chapters: plateNames.map((title) => ({ title, text: '' })),
+}
+books.splice(1, 0, plateBook)
+let controls = [],
+  slide = null,
+  previewIndex = -1
+const glass = $('#glass'),
+  touch = $('#touch'),
+  ctx = paint
+const black = '#1b1c1c',
+  white = '#fff',
+  gray = '#595959',
+  rule = '#b6b6b6'
+const sans = '-apple-system,BlinkMacSystemFont,Arial,sans-serif'
+const ink = (s, x, y, size = 43, opts = {}) => {
+  const { font = sans, weight = 400, color = black, align = 'left', width = W - 140 } = opts
+  ctx.fillStyle = color
+  ctx.textAlign = align
+  ctx.font = weight + ' ' + size + 'px ' + font
+  ctx.textBaseline = 'middle'
+  ctx.fillText(clipped(ctx, String(s), width), x, y)
+}
+function box(x, y, w, h, color = white, r = 0, border = null) {
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, r)
+  ctx.fillStyle = color
+  ctx.fill()
+  if (border) {
+    ctx.strokeStyle = border
+    ctx.lineWidth = 3
+    ctx.stroke()
+  }
+}
+function line(y, x = 64, w = W - 128, color = rule) {
+  box(x, y, w, 3, color)
+}
+function glyph(name, x, y, size = 60, color = black, fill = false) {
+  ctx.save()
+  ctx.translate(x - size / 2, y - size / 2)
+  ctx.scale(size / 24, size / 24)
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.lineWidth = 1.65
+  ctx.strokeStyle = ctx.fillStyle = color
+  const path = new Path2D(icons[name])
+  if (fill) ctx.fill(path)
+  ctx.stroke(path)
+  ctx.restore()
+}
+function area(name, x, y, w, h, fn, range = null) {
+  controls.push({ name, x, y, w, h, fn, range })
+}
+function button(name, x, y, w, h, fn, selected = false, label = name) {
+  box(x, y, w, h, selected ? black : white, 19, black)
+  ink(label, x + w / 2, y + h / 2 + 2, 41, {
+    weight: 550,
+    align: 'center',
+    width: w - 16,
+    color: selected ? white : black,
+  })
+  area(name, x, y, w, h, fn)
+}
+function picker(label, y, items, value, fn) {
+  ink(label, 72, y, 42, { weight: 600 })
+  const w = (W - 144 - 22 * (items.length - 1)) / items.length
+  items.forEach(([n, v], i) =>
+    button(label + ' ' + n, 72 + i * (w + 22), y + 54, w, 106, () => fn(v), v === value, n),
+  )
+}
+function slider(name, y, value, max, fn, min = 0) {
+  const left = 101,
+    right = W - 101
+  ink(name, 72, y, 43, { weight: 600 })
+  ink(value, W - 72, y, 44, { align: 'right', weight: 550 })
+  const p = left + ((right - left) * (value - min)) / (max - min)
+  box(left, y + 93, right - left, 10, '#bcbcbc', 5)
+  box(left, y + 93, p - left, 10, black, 5)
+  box(p - 30, y + 68, 60, 60, black, 30)
+  area(name, left - 31, y + 28, right - left + 62, 140, fn, { min, max, value, left, right })
+}
+function accessible() {
+  const active = document.activeElement?.getAttribute('aria-label')
+  const layer = document.createDocumentFragment()
+  let nextFocus
+  for (const a of controls) {
+    const el = document.createElement(a.range ? 'input' : 'button')
+    el.setAttribute('aria-label', a.name)
+    el.style.cssText =
+      'left:' +
+      (100 * a.x) / W +
+      '%;top:' +
+      (100 * a.y) / H +
+      '%;width:' +
+      (100 * a.w) / W +
+      '%;height:' +
+      (100 * a.h) / H +
+      '%'
+    if (a.range) {
+      el.type = 'range'
+      el.min = a.range.min
+      el.max = a.range.max
+      el.value = a.range.value
+      el.oninput = () => a.fn(el.valueAsNumber)
+    } else
+      el.onclick = (e) => {
+        if (e.detail === 0) a.fn()
+      }
+    if (a.name === active && touch.contains(document.activeElement)) nextFocus = el
+    layer.append(el)
+  }
+  touch.replaceChildren(layer)
+  nextFocus?.focus({ preventScroll: true })
+}
+function raster(n, slot) {
+  if (!book.plates) return drawPage(n, slot, true)
+  const canvas = (buffers[slot] ??= paperCanvas(W, H))
+  drawPlate(canvas.getContext('2d', { alpha: false }), n + 1)
+}
+function prepare() {
+  clearTimeout(idleHandle)
+  if (state !== 'page' || document.hidden || !kernel.candidate()) return
+  idleHandle = setTimeout(() => {
+    if (state !== 'page' || document.hidden) return
+    const p = kernel.candidate()
+    if (!p) return
+    raster(p - 1, kernel.prefetch())
+    prepare()
+  }, 48)
+}
+function setState(s) {
+  down = null
+  clearPreview()
+  track()
+  currentView = s === 'page' ? 'reader' : 'device'
+  state = s
+  document.body.dataset.state = s
+  const sleeping = s === 'sleep'
+  document.body.classList.toggle('sleeping', sleeping)
+  $('#power').setAttribute('aria-label', sleeping ? 'Wake' : 'Sleep')
+  for (const b of ['library', 'settings', 'clean']) $('#' + b).disabled = sleeping
+  if (s !== 'page') clearTimeout(idleHandle)
+}
+function turn(n, first = false) {
+  if (n < 0 || n >= pages.length || (!first && n === index)) return
+  setState('page')
+  const val = kernel.turn(n + 1)
+  index = n
+  last = { slot: val & 255, hit: !!(val & 256) }
+  if (!last.hit) raster(index, last.slot)
+  const r = record()
+  if (!first && pref.tracking) {
+    r.turns++
+    const day = (days[dateKey()] ??= { seconds: 0, turns: 0 })
+    day.turns++
+  }
+  if (!first) r.pos = pages[index].pos
+  r.pct = Math.round(((index + 1) * 100) / pages.length)
+  persist()
+  $('#spoken').textContent =
+    chapterName(index) +
+    ' · Page ' +
+    (index + 1) +
+    ' of ' +
+    pages.length +
+    ' ' +
+    pages[index].lines.map((l) => l.line).join(' ')
+  present(first ? 'full' : 'page')
+}
+function rebuild() {
+  clearTimeout(idleHandle)
+  for (const b of buffers) if (b) b.width = b.height = 1
+  buffers = []
+  paginate()
+  kernel.reset(pref.slots, pref.mode, pages.length)
+  turn(pageFor(record().pos), true)
+}
+function openBook(b) {
+  track()
+  book = b
+  record()
+  store('active', b.id)
+  document.title = b.title + ' · Zero Simulator'
+  rebuild()
+}
+const marked = (page = index) => record().marks.some((v) => pageFor(v) === page)
+function bookmark(page = index) {
+  const r = record()
+  if (marked(page)) r.marks = r.marks.filter((v) => pageFor(v) !== page)
+  else r.marks.push(pages[page].pos)
+  persist()
+  present()
+}
+function jump(n) {
+  if (n === index) goScreen('page')
+  else turn(n)
+}
+function goScreen(s, mode = 'ui') {
+  if (state === 'sleep' && s !== 'page') return
+  if (s === 'display' && state !== 'display') returnState = state
+  section = 0
+  setState(s)
+  present(mode)
+}
+function back() {
+  if (state === 'sleep') power()
+  else if (state === 'display') goScreen(returnState)
+  else if (['contents', 'marks', 'type', 'stats'].includes(state)) goScreen('menu')
+  else if (state !== 'page') goScreen('page')
+  else if (document.body.classList.contains('immersive')) immersive()
+}
+function surface() {
+  ctx.drawImage(buffers[last.slot], 0, 0)
+  if (!book.fixture && !book.plates) {
+    box(0, 1581, W, 99)
+    const pct = record().pct
+    ink('Page ' + (index + 1) + ' of ' + pages.length, 70, 1623, 31, { color: gray })
+    ink(pct + '%', W - 70, 1623, 31, { align: 'right', color: gray })
+  }
+  if (marked()) {
+    ctx.save()
+    ctx.translate(W - 146, -5)
+    ctx.fillStyle = black
+    ctx.fill(new Path2D('M0 0H79V141L40 111L0 141Z'))
+    ctx.restore()
+  }
+}
+function read() {
+  surface()
+  area('Reading menu', 0, 0, W - 206, 240, () => goScreen('menu'))
+  area(marked() ? 'Remove bookmark' : 'Bookmark', W - 206, 0, 206, 240, bookmark)
+  area('Previous page', 0, 240, 303, H - 240, () => turn(index - 1))
+  area('Next page', 303, 240, W - 303, H - 240, () =>
+    index + 1 < pages.length ? turn(index + 1) : goScreen('end'),
+  )
+}
+function header(title, close = back) {
+  ink(title, 69, 104, 74, { font: 'Georgia,serif', width: W - 270 })
+  glyph('x', W - 117, 104, 62)
+  area('Close', W - 225, 0, 225, 208, close)
+  line(205)
+}
+function menu() {
+  if (slide !== null) {
+    pagePreview()
+    return
+  }
+  surface()
+  box(0, 0, W, 394)
+  glyph('left', 84, 100, 63)
+  ink('Library', 137, 100, 45, { weight: 600 })
+  area('Library', 0, 0, 356, 193, () => goScreen('library', 'full'))
+  const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  ink(time, W / 2, 100, 40, { align: 'center' })
+  glyph('bookmark', W - 105, 100, 65, black, marked())
+  area(marked() ? 'Remove bookmark' : 'Bookmark', W - 214, 0, 214, 194, bookmark)
+  line(191)
+  const items = [
+    ['Contents', 'list', 'contents'],
+    ['Type', 'Aa', 'type'],
+    ['Display', 'light', 'display'],
+    ['Activity', 'chart', 'stats'],
+  ]
+  items.forEach(([n, i, s], j) => {
+    const x = (W / 4) * (j + 0.5)
+    if (i === 'Aa') ink('Aa', x, 263, 67, { font: 'Georgia,serif', align: 'center' })
+    else glyph(i, x, 262)
+    ink(n, x, 342, 37, { align: 'center', weight: 500 })
+    area(n, (j * W) / 4, 194, W / 4, 200, () => goScreen(s))
+  })
+  line(393, 0, W, black)
+  area('Resume reading', 0, 396, W, 929, () => goScreen('page'))
+  seekBar(index)
+}
+// A preview must leave the reading position, Wasm window and usage counters alone.
+// Reuse a resident page or one temporary canvas beyond the cache slots.
+function previewSource(n) {
+  for (let i = 0; i < pref.slots; i++)
+    if ((kernel.resident(i) & 0x7fffffff) === n + 1) return buffers[i]
+  if (previewIndex !== n) {
+    raster(n, pref.slots)
+    previewIndex = n
+  }
+  return buffers[pref.slots]
+}
+function clearPreview() {
+  slide = null
+  previewIndex = -1
+  if (buffers[pref.slots]) {
+    const extra = buffers[pref.slots]
+    extra.width = extra.height = 1
+    buffers.length = pref.slots
+  }
+}
+function preview(n, rebind = true) {
+  if (n < 0 || n >= pages.length || state !== 'menu') return
+  if (slide === n && !rebind) return
+  slide = n
+  present('ui', rebind)
+}
+function pagePreview() {
+  const n = slide
+  const resume = () => goScreen('page')
+  glyph('left', 81, 87, 66)
+  ink('Back to page ' + (index + 1), 132, 88, 44, { weight: 600, width: 580 })
+  area('Back to page ' + (index + 1), 0, 0, 715, 171, resume)
+  ink('Tap preview to read', W - 68, 88, 38, { color: gray, align: 'right' })
+  line(171, 0, W, black)
+  box(0, 174, W, 1153, '#dedede')
+  const height = 1060,
+    width = Math.round((W * height) / H),
+    x = Math.round((W - width) / 2),
+    y = 220
+  box(x - 3, y - 3, width + 6, height + 6, black)
+  ctx.drawImage(previewSource(n), x, y, width, height)
+  const flag = marked(n)
+  box(x + width - 104, y, 104, 116, white)
+  glyph('bookmark', x + width - 52, y + 60, 65, black, flag)
+  area(flag ? 'Remove preview bookmark' : 'Bookmark preview', x + width - 138, y, 138, 148,
+    () => bookmark(n))
+  area('Read page ' + (n + 1) + ' · ' + chapterName(n), x, y, width, height, () => jump(n))
+  if (n > 0) {
+    glyph('left', x / 2, 750, 76)
+    area('Previous preview', 0, y, x, height, () => preview(n - 1))
+  }
+  if (n < pages.length - 1) {
+    glyph('right', W - x / 2, 750, 76)
+    area('Next preview', x + width, y, x, height, () => preview(n + 1))
+  }
+  seekBar(n)
+}
+function seekBar(n) {
+  box(0, 1327, W, H - 1327)
+  line(1326, 0, W, black)
+  ink(chapterName(n), 72, 1407, 46, { weight: 600, width: 800 })
+  ink(n + 1 + ' / ' + pages.length, W - 72, 1407, 40, { align: 'right' })
+  const x = 94 + ((W - 188) * n) / Math.max(1, pages.length - 1)
+  box(94, 1504, W - 188, 10, '#aaa', 5)
+  box(94, 1504, x - 94, 10, black, 5)
+  box(x - 30, 1479, 60, 60, black, 30)
+  area('Page', 50, 1444, W - 100, 131, (v) => preview(v - 1), {
+    min: 1,
+    max: pages.length,
+    value: n + 1,
+    left: 94,
+    right: W - 94,
+    seek: true,
+  })
+  const chapter = pages[n].chapter
+  if (chapter) ink('‹  Previous chapter', 72, 1611, 37)
+  if (chapter + 1 < book.chapters.length)
+    ink('Next chapter  ›', W - 72, 1611, 37, { align: 'right' })
+  if (chapter)
+    area('Previous chapter', 0, 1575, W / 2, 105, () => preview(sectionStarts[chapter - 1]))
+  if (chapter + 1 < book.chapters.length)
+    area('Next chapter', W / 2, 1575, W / 2, 105, () => preview(sectionStarts[chapter + 1]))
+}
+function paging(length, per) {
+  const total = Math.max(1, Math.ceil(length / per))
+  if (total <= 1) return
+  line(1519)
+  ink(section + 1 + ' of ' + total, W / 2, 1605, 41, { align: 'center' })
+  for (const delta of [-1, 1]) {
+    const x = delta < 0 ? 135 : W - 135
+    const next = section + delta
+    if (next < 0 || next >= total) continue
+    glyph(delta < 0 ? 'left' : 'right', x, 1605, 60)
+    area(delta < 0 ? 'Previous group' : 'Next group', x - 100, 1520, 200, 160, () => {
+      section = next
+      present()
+    })
+  }
+}
+function listPages() {
+  const saved = state === 'marks'
+  header(book.title)
+  button('Chapters', 70, 258, 547, 115, () => goScreen('contents'), !saved)
+  button('Bookmarks', 647, 258, 547, 115, () => goScreen('marks'), saved)
+  const entries = saved
+    ? [...new Set(record().marks.map(pageFor))].sort((a, b) => a - b)
+    : sectionStarts
+  if (!entries.length) {
+    glyph('bookmark', W / 2, 703, 98)
+    ink('No bookmarks yet', W / 2, 847, 65, { font: 'Georgia,serif', align: 'center' })
+    ink('Tap the top right of a page to save it.', W / 2, 962, 42, { align: 'center' })
+  }
+  entries.slice(section * 8, section * 8 + 8).forEach((n, i) => {
+    const y = 428 + i * 133
+    const active = saved ? n === index : pages[index].chapter === pages[n].chapter
+    ink(chapterName(n), 77, y + 60, 46, { weight: active ? 700 : 400, width: 935 })
+    ink(n + 1, W - 77, y + 60, 40, { align: 'right', weight: active ? 700 : 400 })
+    line(y + 127)
+    area('Go to page ' + (n + 1) + ' · ' + chapterName(n), 54, y, W - 108, 129, () => jump(n))
+  })
+  paging(entries.length, 8)
+}
+function changeType(k, v) {
+  if (pref[k] === v) return
+  pref[k] = v
+  rebuild()
+  goScreen('type')
+}
+function typeMenu() {
+  header('Page settings')
+  if (book.fixture || book.plates) {
+    ink('Test pages have fixed dimensions and type.', 72, 372, 47)
+    button('Return to book', 72, 534, W - 144, 119, () => goScreen('page'))
+    return
+  }
+  picker(
+    'Typeface',
+    301,
+    [
+      ['Georgia', 'Georgia'],
+      ['Palatino', 'Palatino'],
+      ['Sans', 'Arial'],
+    ],
+    pref.font,
+    (v) => changeType('font', v),
+  )
+  picker(
+    'Size',
+    554,
+    [
+      ['XS', 30],
+      ['S', 33],
+      ['M', 36],
+      ['L', 40],
+      ['XL', 45],
+      ['XXL', 51],
+    ],
+    pref.size,
+    (v) => changeType('size', v),
+  )
+  line(800)
+  ink('Preview', 72, 895, 43, { weight: 550 })
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 958, W, 445)
+  ctx.clip()
+  let y = 1019
+  const preview = pages[index].lines
+  for (const l of preview) {
+    ink(l.line, 96, y, pref.size * 1.25, { font: pref.font + ',serif', width: W - 192 })
+    y += pref.size * 1.85
+    if (y > 1380) break
+  }
+  ctx.restore()
+  button('Done', 72, 1460, W - 144, 135, () => goScreen('page'), true)
+}
+function setting(k, v) {
+  lamp[k] = v
+  store('lamp', lamp)
+  present(k === 'invert' ? 'full' : 'ui')
+}
+function displayMenu() {
+  header('Display')
+  slider('Brightness', 299, lamp.brightness, 24, (v) => setting('brightness', v))
+  slider('Warmth', 510, lamp.warmth, 24, (v) => setting('warmth', v))
+  picker(
+    'Full refresh',
+    744,
+    [
+      ['Every turn', 1],
+      ['Every 6', 6],
+      ['Every 12', 12],
+    ],
+    lamp.interval,
+    (v) => setting('interval', v),
+  )
+  picker(
+    'Page turn',
+    968,
+    [
+      ['Fast', 65],
+      ['Regular', 135],
+      ['Slow', 290],
+    ],
+    lamp.speed,
+    (v) => setting('speed', v),
+  )
+  picker(
+    'Ghosting',
+    1192,
+    [
+      ['Faint', 0],
+      ['Normal', 1],
+      ['Strong', 2],
+    ],
+    lamp.ghost,
+    (v) => setting('ghost', v),
+  )
+  button(
+    'Dark mode',
+    72,
+    1443,
+    545,
+    128,
+    () => setting('invert', !lamp.invert),
+    lamp.invert,
+    'Dark mode  ' + (lamp.invert ? 'On' : 'Off'),
+  )
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!reduced)
+    button(
+      'Flash effect',
+      647,
+      1443,
+      545,
+      128,
+      () => setting('motion', !lamp.motion),
+      lamp.motion,
+      'Effects  ' + (lamp.motion ? 'On' : 'Off'),
+    )
+  else ink('Reduced motion', 922, 1507, 40, { align: 'center' })
+}
+function statsMenu() {
+  header('Reading activity')
+  ink(book.title, 72, 330, 55, { font: 'Georgia,serif' })
+  const r = record()
+  const mins = Math.round(r.seconds / 60)
+  const fields = [
+    ['Progress', r.pct + '%'],
+    ['Page turns', r.turns],
+    ['Reading time', mins + ' min'],
+    ['Bookmarks', r.marks.length],
+    ['Cache hits', kernel.stats(1) + ' / ' + kernel.stats(0)],
+    ['Pages drawn', kernel.stats(2)],
+  ]
+  fields.forEach(([title, value], i) => {
+    ink(title, 72, 508 + i * 130, 43)
+    ink(value, W - 72, 508 + i * 130, 45, { weight: 600, align: 'right' })
+    line(569 + i * 130)
+  })
+  ink('Cache counts reset each time the book is laid out.', 72, 1311, 38, { color: gray })
+  ink('Reading activity stays in this browser.', 72, 1383, 38, { color: gray })
+  button(
+    'Track reading',
+    72,
+    1470,
+    W - 144,
+    122,
+    () => {
+      pref.tracking = !pref.tracking
+      persist()
+      present()
+    },
+    pref.tracking,
+    'Track reading  ' + (pref.tracking ? 'On' : 'Off'),
+  )
+}
+function shelf() {
+  header('Library', () => goScreen('page', 'full'))
+  books.slice(section * 4, section * 4 + 4).forEach((b, i) => {
+    const y = 246 + i * 259
+    const coverBlack = (section * 4 + i) % 2 === 0
+    const fg = coverBlack ? white : black,
+      bg = coverBlack ? black : white
+    box(76, y, 160, 211, bg, 5, black)
+    ctx.save()
+    ctx.translate(89, y + 100)
+    ctx.scale(0.158, 0.158)
+    engraving(ctx, section * 4 + i + 1, fg, bg)
+    ctx.restore()
+    ink(b.title[0], 156, y + 55, 60, { font: 'Georgia,serif', color: fg, align: 'center' })
+    ink(b.title, 296, y + 44, 50, { font: 'Georgia,serif', width: 822 })
+    ink(b.author, 296, y + 113, 37, { color: gray, width: 812 })
+    const pct = records[b.id]?.pct
+    ink(b === book ? 'Reading  ·  ' + pct + '%' : pct ? pct + '%' : 'New', 296, y + 179, 36, {
+      weight: 550,
+    })
+    glyph('right', W - 101, y + 100, 48)
+    area('Read ' + b.title, 57, y, W - 114, 211, () => openBook(b))
+    line(y + 233)
+  })
+  button('Open book', 72, 1322, W - 144, 130, choose, true, '+   Open EPUB or TXT')
+  paging(books.length, 4)
+}
+function cover() {
+  // The image stays visible after the simulated front light turns off.
+  box(0, 0, W, H, black)
+  box(44, 44, W - 88, H - 88, black, 0, '#aaa')
+  ink('I N K L A B', W / 2, 229, 43, { align: 'center', color: white, weight: 500 })
+  ink(book.title, W / 2, 466, 100, {
+    font: 'Georgia,serif',
+    align: 'center',
+    color: white,
+    width: W - 190,
+  })
+  ctx.save()
+  ctx.translate(113, 670)
+  ctx.scale(1.235, 1.235)
+  engraving(ctx, 1 + pages[index].chapter, white, black)
+  ctx.restore()
+  ink('Page ' + (index + 1) + '   ·   ' + record().pct + '%', W / 2, 1272, 45, {
+    align: 'center',
+    color: white,
+  })
+  ink('Press the power button to wake', W / 2, 1487, 37, { align: 'center', color: '#ddd' })
+}
+function endPage() {
+  glyph('book', W / 2, 380, 122)
+  ink('The end', W / 2, 598, 98, { font: 'Georgia,serif', align: 'center' })
+  ink(book.title, W / 2, 738, 49, { align: 'center' })
+  button('Back to library', 139, 980, W - 278, 139, () => goScreen('library'), true)
+  button('Start again', 139, 1164, W - 278, 139, () => jump(0))
+  button('Last page', 139, 1348, W - 278, 139, () => goScreen('page'))
+}
+const renderState = {
+  page: read,
+  menu,
+  contents: listPages,
+  marks: listPages,
+  type: typeMenu,
+  display: displayMenu,
+  stats: statsMenu,
+  library: shelf,
+  sleep: cover,
+  end: endPage,
+}
+function present(mode = 'ui', rebind = true) {
+  controls = []
+  box(0, 0, W, H)
+  renderState[state]()
+  if (rebind) accessible()
+  panel.draw(mode)
+  if (state === 'page') prepare()
+}
+function power() {
+  if (state === 'sleep') setState(pageAfterWake)
+  else {
+    pageAfterWake = state
+    setState('sleep')
+  }
+  present('full')
+}
+function immersive() {
+  const on = document.body.classList.toggle('immersive')
+  $('#zoom').setAttribute('aria-pressed', String(on))
+  if (on) toast('Press F or double-tap the lower bezel to exit')
+}
+function room() {
+  const on = document.body.classList.toggle('dark')
+  $('#room').innerHTML = icon(on ? 'eye' : 'moon')
+  $('#room').setAttribute('aria-pressed', String(on))
+  panel.light()
+}
+function help() {
+  show(
+    'Using the simulator',
+    '<p>Tap the top for the reading menu. Tap the left edge to go back or tap elsewhere to advance. Swipe across the screen to turn pages.</p>' +
+      '<p>Swipe down from the top for display settings. Swipe up from the bottom to preview pages. Drag the slider, then tap a preview to read or go back to keep your place.</p>' +
+      '<p>Tap the upper right corner to bookmark. The raised button on the top edge puts the device to sleep.</p>' +
+      [
+        ['← →', 'Turn pages'],
+        ['M', 'Reading menu'],
+        ['L', 'Library'],
+        ['D', 'Display settings'],
+        ['B', 'Bookmark'],
+        ['R', 'Clear ghosting'],
+        ['P', 'Sleep or wake'],
+        ['N', 'Room lighting'],
+        ['F', 'Toggle immersive view'],
+        ['Esc', 'Go back'],
+      ]
+        .map(([key, text]) => '<div class="row">' + text + '<kbd>' + key + '</kbd></div>')
+        .join('') +
+      '<p class="caption">This is a local Zero simulation. Gray levels, refresh timing, ghosting and light are approximations. Turn off Effects under Display to skip flashes. Imported text, bookmarks and activity stay in this browser.</p><button class="primary" data-action="open">Open EPUB or TXT</button>',
+  )
+}
+function point(e) {
+  const r = glass.getBoundingClientRect()
+  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }
+}
+function scrub(a, x, commit) {
+  const { left, right, min, max, seek } = a.range
+  const v = min + Math.round((max - min) * Math.min(1, Math.max(0, (x - left) / (right - left))))
+  if (seek) {
+    preview(v - 1, commit)
+  } else if (commit || down?.last !== v) {
+    if (down) down.last = v
+    a.fn(v)
+  }
+}
+glass.onpointerdown = (e) => {
+  if (!e.isPrimary || e.button !== 0 || state === 'sleep') return
+  e.preventDefault()
+  const { x, y } = point(e)
+  const a = controls.find((a) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h)
+  down = { x, y, a, id: e.pointerId, state }
+  glass.setPointerCapture(e.pointerId)
+  if (a?.range) scrub(a, x, false)
+}
+glass.onpointermove = (e) => {
+  if (down?.id !== e.pointerId || !down.a?.range) return
+  scrub(down.a, point(e).x, false)
+}
+glass.onpointercancel = () => {
+  down = null
+  if (slide !== null) {
+    clearPreview()
+    present()
+  }
+}
+glass.onpointerup = (e) => {
+  if (!down || down.id !== e.pointerId) return
+  if (down.state !== state) {
+    down = null
+    slide = null
+    return
+  }
+  const start = down
+  down = null
+  const { x, y } = point(e)
+  const dx = x - start.x,
+    dy = y - start.y
+  if (start.a?.range) {
+    scrub(start.a, x, true)
+    return
+  }
+  if (Math.abs(dx) > 130 && Math.abs(dx) > Math.abs(dy)) {
+    if (state === 'page') {
+      if (dx < 0 && index === pages.length - 1) goScreen('end')
+      else turn(index + (dx < 0 ? 1 : -1))
+    } else if (state === 'menu' && slide !== null) preview(slide + (dx < 0 ? 1 : -1))
+    else if (['contents', 'marks', 'library'].includes(state))
+      controls.find((a) => a.name === (dx < 0 ? 'Next group' : 'Previous group'))?.fn()
+    return
+  }
+  if (Math.abs(dy) > 145) {
+    if (dy > 0 && state === 'page' && start.y <= 240) goScreen('display')
+    else if (dy < 0 && state === 'page' && start.y >= H - 240) {
+      setState('menu')
+      preview(index)
+    } else if ((state === 'display' && dy < 0) || state === 'menu') back()
+    return
+  }
+  if (Math.abs(dx) < 100 && Math.abs(dy) < 110) start.a?.fn()
+}
+$('#power').onclick = power
+$('#library').onclick = () => (state === 'library' ? back() : goScreen('library', 'full'))
+$('#settings').onclick = () => (state === 'display' ? back() : goScreen('display'))
+$('#room').onclick = room
+$('#zoom').onclick = immersive
+$('#clean').onclick = () => present('full')
+$('#help').onclick = help
+let lastTap = -Infinity
+$('#device').addEventListener('pointerup', (e) => {
+  if (e.target !== $('#device') || e.clientY < glass.getBoundingClientRect().bottom) return
+  const now = performance.now()
+  if (now - lastTap < 380) {
+    immersive()
+    lastTap = -Infinity
+  } else lastTap = now
+})
+document.addEventListener('keydown', (e) => {
+  if (dlg.open || e.metaKey || e.ctrlKey || e.altKey) return
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+  if (e.target.tagName === 'INPUT' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) return
+  if (e.target.tagName === 'BUTTON' && k === ' ') return
+  const actions = { p: power, n: room, f: immersive, '?': help, Escape: back }
+  if (state !== 'sleep')
+    Object.assign(actions, {
+      r: () => present('full'),
+      b: bookmark,
+      l: () => $('#library').click(),
+      d: () => $('#settings').click(),
+      m: () => goScreen(state === 'menu' ? 'page' : 'menu'),
+      t: () => goScreen('contents'),
+      Home: () => jump(0),
+      End: () => jump(pages.length - 1),
+    })
+  if (state === 'page') {
+    actions.ArrowLeft = actions.PageUp = () => turn(index - 1)
+    actions.ArrowRight =
+      actions.PageDown =
+      actions[' '] =
+        () => controls.find((a) => a.name === 'Next page').fn()
+  } else if (state === 'menu' && slide !== null) {
+    actions.ArrowLeft = () => preview(slide - 1)
+    actions.ArrowRight = () => preview(slide + 1)
+    if (e.target.tagName !== 'BUTTON') actions.Enter = () => jump(slide)
+    actions.b = () => bookmark(slide)
+  }
+  if (Object.hasOwn(actions, k)) {
+    e.preventDefault()
+    if (!e.repeat || k.startsWith('Arrow')) actions[k]()
+  }
+})
+document.addEventListener('visibilitychange', prepare)
+async function init() {
+  const active = load('active', 'crossing')
+  const original = books.find((b) => b.id === (location.hash.slice(1) || active)) || builtIn
+  const id = location.hash.slice(1)
+  if (id) {
+    try {
+      history.replaceState(null, '', location.pathname + location.search)
+    } catch {}
+  }
+  // Loading an imported title is asynchronous. Keep a usable first screen
+  // even when browser storage has been disabled.
+  openBook(original)
+  try {
+    const stored = await bookStore('getAll')
+    for (const b of stored)
+      if (
+        typeof b.id === 'string' &&
+        /^[a-f0-9]{64}$/.test(b.id) &&
+        !books.some((x) => x.id === b.id)
+      )
+        books.push(b)
+  } catch {}
+  const b = books.find((x) => x.id === (id || active))
+  if (b && b !== original && book === original && state === 'page' && kernel.stats(0) === 1)
+    openBook(b)
+  if (state === 'library') present()
+  document.body.dataset.ready = 'true'
+}
+
+init()
+</script></body></html>

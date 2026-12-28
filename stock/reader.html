@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Zero · Paperwhite trial</title>
+<style>
+  html,body {margin:0;padding:0;background:white;color:black;font:18px Georgia,serif}
+  a {color:inherit}
+  #text {padding:1em;max-width:36em;margin:auto;line-height:1.48}
+  #text h1,#text h2 {line-height:1.12}
+  #reader {display:none}
+  .ready #reader {display:block}
+  .ready #text {display:none}
+  #stage,#page,button {-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  #stage,#page {background:white}
+  #page {-webkit-user-drag:none;pointer-events:none}
+  #stage {position:fixed;left:0;top:0;right:0;bottom:58px;text-align:center}
+  #page {display:block;margin:auto;position:absolute;top:0;bottom:0;left:0;right:0;max-width:100%;max-height:100%;width:auto;height:auto}
+  button {-webkit-appearance:none;appearance:none;color:black;background:white;font:inherit;border:0;border-radius:0;padding:0;cursor:pointer}
+  button:disabled {color:#777}
+  button:focus {outline:2px solid black;outline-offset:-3px}
+  button:focus:not(:focus-visible) {outline:none}
+  #tools {position:fixed;left:0;right:0;bottom:0;height:56px;border-top:2px solid black;background:white}
+  #tools button {position:absolute;height:100%;top:0;font:600 17px Arial,sans-serif}
+  #prev {left:0;width:24%} #next {right:0;width:24%}
+  #nav {left:24%;width:52%;border-left:1px solid black;border-right:1px solid black}
+  #menu {display:none;position:fixed;top:0;bottom:0;left:0;right:0;overflow:auto;background:white;padding:0 6% 2em}
+  #menu h1 {font-weight:normal;font-size:2em;margin:.75em 0 .25em}
+  #menu h2 {font:600 1em Arial,sans-serif;margin:1.6em 0 .45em}
+  #menu button {display:block;width:100%;text-align:left;border-top:1px solid black;padding:.8em 0}
+  #menu p {line-height:1.4}
+  #menu button#resume {text-align:center;background:black;color:white;font:600 1em Arial,sans-serif;margin:1em 0}
+  #menu button#resume:focus {outline-color:white}
+  #menu .brand {font:bold .8em Arial,sans-serif;letter-spacing:.18em;margin:2em 0 0}
+  #menu .small {font: .85em/1.45 Arial,sans-serif}
+  @media (max-width:400px){#tools button {font-size:14px}}
+</style>
+</head>
+<body>
+<div id="text">__PLAIN_TEXT__</div>
+<div id="reader">
+  <div id="stage"><img id="page" alt=""></div>
+  <div id="tools">
+    <button id="prev" type="button">‹ Back</button>
+    <button id="nav" type="button" aria-label="Contents" aria-expanded="false">Contents</button>
+    <button id="next" type="button">Next ›</button>
+  </div>
+  <div id="menu">
+    <div class="brand">ZERO</div>
+    <h1>Contents</h1>
+    <button type="button" id="resume">Resume reading</button>
+    <h2>THE CROSSING</h2>
+    <button type="button" id="tone">Read in black and white</button>
+    <div id="chapters"></div>
+    <h2>DISPLAY TESTS</h2>
+    <button type="button" id="timed">Turn one page in 5 seconds</button>
+    <button type="button" id="plates">Eight test plates</button>
+    <button type="button" id="checker">Checkerboard → white · Plates 5–6</button>
+    <button type="button" id="bitmap">Rust renderer · Four bitmap pages</button>
+    <p class="small">Hold the checkerboard for five seconds, then tap Next. Look for a faint pattern on white. Repeat with plates 7 and 8.</p>
+    <p class="small">Zero draws these pages in advance. Your device handles the refresh. Tap the left edge to go back or the right side to advance.</p>
+    <button type="button" id="plain">Switch to plain text</button>
+  </div>
+</div>
+<script>
+/* ES5 for stock e-reader browsers. Only the active page and its neighbors
+   are put into image elements. Switching pages requires no network access. */
+(function () {
+  'use strict';
+  var books = __PAGES__;
+  var section = 'story', index = 0, cache = {}, open = false, stopped = false;
+  var pending = null, timer = null;
+  var titles = {story:'Book', mono:'B&W', plate:'Plate', bitmap:'Rust'};
+  var storyMode = 'story', storyPage = 0;
+  function el(id) {return document.getElementById(id);}
+  function image(kind,n) {
+    var key = kind + '-' + n;
+    if (!cache[key]) {
+      var frame = new Image(), item = {frame:frame,kind:kind,n:n};
+      cache[key] = item;
+      frame.id = 'page';
+      frame.decoding = 'sync';
+      frame.alt = books[kind][n].text || books[kind][n].title;
+      var finish = function (failed) {
+        if (item.ready || item.failed) return;
+        item.failed = failed;
+        item.ready = !failed;
+        frame.onload = frame.onerror = null;
+        present(item);
+      };
+      frame.onload = function () {finish(false);};
+      frame.onerror = function () {finish(true);};
+      frame.src = books[kind][n].src;
+      if (frame.complete && typeof frame.naturalWidth === 'number') finish(!frame.naturalWidth);
+    }
+    return cache[key];
+  }
+  function cancelTurn() {
+    pending = null;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  }
+  function plain() {
+    cancelTurn();
+    stopped = true;
+    document.body.className = '';
+    el('text').style.display = 'block';
+  }
+  function menu(visible) {
+    cancelTurn();
+    open = visible;
+    el('menu').style.display = open ? 'block' : 'none';
+    el('nav').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (visible) {
+      el('menu').scrollTop = 0;
+      el('tone').textContent = (storyMode === 'story' ? 'Read in black and white' : 'Read in grayscale') +
+        ' · Page ' + (storyPage + 1);
+    }
+  }
+  function show(kind,n) {
+    var pages = books[kind], next = {}, i, here;
+    if (stopped || n < 0 || n >= pages.length) return;
+    cancelTurn();
+    here = image(kind,n);
+    for (i = Math.max(0,n-1); i <= Math.min(n+1,pages.length-1); i++)
+      next[kind+'-'+i] = image(kind,i);
+    cache = next;
+    pending = here;
+    present(here);
+  }
+  // Leave the visible image and its counter together until the requested PNG
+  // has loaded. A slow preload must never replace a later selection.
+  function present(item) {
+    if (item !== pending || stopped) return;
+    if (item.failed) return plain();
+    if (!item.ready) return;
+    var kind = item.kind, n = item.n, pages = books[kind];
+    section = kind;
+    index = n;
+    if (kind === 'story' || kind === 'mono') {
+      storyMode = kind;
+      storyPage = n;
+    }
+    if (item.frame !== el('page')) el('stage').replaceChild(item.frame,el('page'));
+    el('prev').disabled = n === 0;
+    el('next').disabled = n === pages.length - 1;
+    el('timed').disabled = el('next').disabled;
+    el('nav').textContent = '☰  ' + titles[kind] + '  ' + (n + 1) + ' / ' + pages.length;
+    el('nav').setAttribute('aria-label','Contents · '+titles[kind]+' '+(n+1)+' of '+pages.length);
+    if (open) menu(false);
+    else pending = null;
+    if (!document.body.className) document.body.className = 'ready';
+  }
+  function turn(delta) {
+    if (pending) show(pending.kind,pending.n+delta);
+    else show(section,index+delta);
+  }
+  function chapter(n,number) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = number + '.  ' + books.story[n].title;
+    button.onclick = function () {show(storyMode,n);};
+    el('chapters').appendChild(button);
+  }
+  var n, count = 0;
+  for (n=0; n<books.story.length; n++)
+    if (n === 0 || books.story[n-1].title !== books.story[n].title) chapter(n,++count);
+  el('prev').onclick = function () {turn(-1);};
+  el('next').onclick = function () {turn(1);};
+  el('nav').onclick = function () {menu(true);};
+  el('resume').onclick = function () {menu(false);};
+  el('tone').onclick = function () {
+    show(storyMode === 'story' ? 'mono' : 'story',storyPage);
+  };
+  el('timed').onclick = function () {
+    menu(false);
+    timer = setTimeout(function () {timer = null; turn(1);},5000);
+  };
+  el('plates').onclick = function () {show('plate',0);};
+  el('checker').onclick = function () {show('plate',4);};
+  el('bitmap').onclick = function () {show('bitmap',0);};
+  el('plain').onclick = plain;
+  el('stage').onclick = function (e) {
+    var x = (e || window.event).clientX;
+    turn(x < el('stage').clientWidth * 0.27 ? -1 : 1);
+  };
+  document.onkeydown = function (e) {
+    var k = (e || window.event).keyCode;
+    if (stopped) return;
+    if (k === 27 && open) menu(false);
+    if (!open && (k === 37 || k === 39)) turn(k===37?-1:1);
+  };
+  show('story',0);
+}());
+</script>
+</body>
+</html>

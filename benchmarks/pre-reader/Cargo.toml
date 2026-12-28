@@ -1,0 +1,32 @@
+[package]
+name = "inklab"
+version = "0.1.0"
+edition = "2024"
+autobins = false
+
+[[bin]]
+name = "micro"
+path = "src/bin/micro.rs"
+test = false
+
+[[bin]]
+name = "linux"
+path = "src/bin/linux.rs"
+test = false
+
+[[bin]]
+name = "preview"
+path = "src/bin/preview.rs"
+test = false
+
+[dependencies]
+font8x8 = { version = "0.3", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = true

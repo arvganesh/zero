@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none'; form-action 'none'; base-uri 'none'; connect-src 'none'; worker-src 'none';">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zero · E-paper simulator</title>
+<style>/*STYLE*/</style></head>
+<body data-simulator>
+<main>
+  <section id="device" aria-label="Zero e-reader">
+    <button id="power" aria-label="Sleep" title="Sleep or wake · P"></button>
+    <div id="glass">
+      <canvas id="screen" width="1264" height="1680" aria-hidden="true"></canvas>
+      <div id="touch" role="group" aria-label="Touch screen"></div>
+      <div class="sr" id="spoken" aria-live="polite"></div>
+    </div>
+    <div id="stamp" aria-hidden="true">zero</div>
+  </section>
+  <nav id="remote" aria-label="Simulator controls">
+    <button id="library" title="Library · L" aria-label="Library"><i data-i="books"></i></button>
+    <button id="settings" title="Front light and refresh settings · D" aria-label="Display settings"><i data-i="light"></i></button>
+    <button id="clean" title="Full refresh · R" aria-label="Full refresh"><i data-i="reset"></i></button>
+    <span></span>
+    <button id="room" title="Switch room lighting · N" aria-label="Switch room lighting"><i data-i="moon"></i></button>
+    <button id="zoom" title="Immersive view · F" aria-label="Immersive view"><i data-i="expand"></i></button>
+    <button id="help" title="Controls · ?" aria-label="Controls"><i data-i="help"></i></button>
+  </nav>
+</main>
+<input id="upload" type="file" accept=".epub,.txt" hidden>
+<dialog id="dialog"><div class="row"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="Close"><i data-i="x"></i></button></div><div id="modal"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>Drop your EPUB or TXT here</div>
+<noscript>Open the simulator in a browser with JavaScript enabled.</noscript>
+<script>'use strict';
+const binary='/*WASM*/';
+/*JS*/
+</script></body></html>

@@ -1,0 +1,137 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "firmware": "5.20.3",
+  "temporary_boot": "unverified",
+  "recovery": "unverified",
+  "host_resets": 0,
+  "verified_backup_bytes": 0,
+  "physical_fallback_verified": false,
+  "profile": "sim-live-journal",
+  "journal_bytes": 33280,
+  "page": 2,
+  "bookmarks": 1,
+  "generation": 3,
+  "fault": {
+    "boot_model": {
+      "boot_area_bytes": 4194304,
+      "in_memory": true
+    },
+    "linux_boot_areas": [
+      4194304,
+      4194304
+    ],
+    "stock": {
+      "linux": "5.15.41-lab126",
+      "partitions": 10,
+      "init_started": true,
+      "dm0_mounted": true,
+      "loop_sectors": 23879631,
+      "user_store": "mounted",
+      "reservation_warning": true,
+      "waveform_warning": true,
+      "kernel_read_bytes": 10658807,
+      "stock_arm32_entry": true,
+      "p8_read_after_entry": true,
+      "p10_header_read": true,
+      "overlay_write_partitions": [
+        10
+      ],
+      "base_unchanged": true
+    },
+    "journal": {
+      "reads": 18,
+      "writes": 3,
+      "flushes": 3,
+      "resets": 2,
+      "available": false
+    },
+    "frames": 4,
+    "guest_resets": 1,
+    "watchdog_events": 1,
+    "checks": 3,
+    "reset_ns": 11529142000,
+    "last_check_ns": 11528760000,
+    "stock_observed_ns": 7426843000,
+    "armed_after_reset": false,
+    "fault_ns": 6626075000,
+    "marked_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+    "io": {
+      "snapshot_setup_writes": 2,
+      "guest_block_reads": 0,
+      "guest_block_writes": 0,
+      "msdc_mmio": 0,
+      "hardware_ready": false,
+      "touch_transfers": 10,
+      "journal_header_reads": 1,
+      "journal_reads": 18,
+      "journal_writes": 3,
+      "journal_torn": false,
+      "journal_write_bytes": 1536
+    },
+    "prior_sha256": "d234f05304945f9136b3047b7f3eb4237391c02dcbb031a41d38a0f9135e4cb0",
+    "after_sha256": "7f8be926c17f6d3cf8dbcb609df4dc63a753db7b0e91ddd529053ce3be728530"
+  },
+  "reopen": {
+    "boot_model": {
+      "boot_area_bytes": 4194304,
+      "in_memory": true
+    },
+    "linux_boot_areas": [
+      4194304,
+      4194304
+    ],
+    "stock": {
+      "linux": "5.15.41-lab126",
+      "partitions": 10,
+      "init_started": true,
+      "dm0_mounted": true,
+      "loop_sectors": 23879631,
+      "user_store": "mounted",
+      "reservation_warning": true,
+      "waveform_warning": true,
+      "kernel_read_bytes": 10658807,
+      "stock_arm32_entry": true,
+      "p8_read_after_entry": true,
+      "p10_header_read": true,
+      "overlay_write_partitions": [
+        10
+      ],
+      "base_unchanged": true
+    },
+    "journal": {
+      "reads": 6,
+      "writes": 0,
+      "flushes": 0,
+      "resets": 2,
+      "available": false
+    },
+    "frames": 5,
+    "guest_resets": 1,
+    "watchdog_events": 0,
+    "checks": 2,
+    "reset_ns": 6653512000,
+    "last_check_ns": 6509411000,
+    "stock_observed_ns": 7748259000,
+    "armed_after_reset": false,
+    "fault_ns": null,
+    "marked_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+    "io": {
+      "snapshot_setup_writes": 2,
+      "guest_block_reads": 0,
+      "guest_block_writes": 0,
+      "msdc_mmio": 0,
+      "hardware_ready": false,
+      "touch_transfers": 10,
+      "journal_header_reads": 1,
+      "journal_reads": 6,
+      "journal_writes": 0,
+      "journal_torn": false,
+      "journal_write_bytes": 0
+    },
+    "prior_sha256": "7f8be926c17f6d3cf8dbcb609df4dc63a753db7b0e91ddd529053ce3be728530",
+    "after_sha256": "7f8be926c17f6d3cf8dbcb609df4dc63a753db7b0e91ddd529053ce3be728530"
+  },
+  "reader_sha256": "964938b495617852f3bfab93866e0cc3da57fb94f02dcc4dd6195be16db0d566"
+}

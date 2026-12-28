@@ -1,0 +1,488 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "host_resets": 0,
+  "recovery": "unverified",
+  "temporary_boot": "unverified",
+  "verified_backup_bytes": 0,
+  "physical_power_loss_verified": false,
+  "firmware": "5.20.3",
+  "profile": "sim-live-power",
+  "user_area_bytes": 15758000128,
+  "journal_bytes": 33280,
+  "cold_launches": 4,
+  "reader_sha256": "83265b54cbe838723dc8d138043cab1631d8cd9b91e4a2a2a5a5fa5d268e9925",
+  "fixture_sha256": "184384ed040e26f15c26e224a19ee849fcaa06a1db33aab5f70f61da496e5158",
+  "books": 3,
+  "page": 2,
+  "bookmarks": 1,
+  "cases": {
+    "saved": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 18,
+        "writes": 3,
+        "flushes": 3,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 8,
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "checks": 6,
+      "reset_ns": 19064238000,
+      "last_check_ns": 19062616000,
+      "stock_observed_ns": 7837242000,
+      "armed_after_reset": false,
+      "freeze": {
+        "samples": 3,
+        "pc": 1174484772,
+        "counter": 55,
+        "frozen_ns": 16245528000,
+        "accepted": 5
+      },
+      "initial_generation": 0,
+      "final_generation": 3,
+      "marked_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 8,
+        "journal_header_reads": 1,
+        "journal_reads": 18,
+        "journal_writes": 3,
+        "journal_torn": false,
+        "journal_write_bytes": 1536,
+        "pmic_reads": 18,
+        "pmic_samples": 3,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 24,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0
+        ],
+        "standby_sha256": {
+          "unplugged": "b779936d62e2201681f8b5d3603c60980a118ea12e6a5560288efc857c168257",
+          "charging": "e05f821e63dea3a475c46d719c098a161a4fa41e4b0820585806db467b608bcc"
+        },
+        "refreshes": [
+          "event",
+          "timer"
+        ],
+        "preserved_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+        "ignored_open_events": 45,
+        "longest_gap_ns": 350215000,
+        "silent_change_ns": 14821800000,
+        "silent_change_checks": 5,
+        "key_restores": 1
+      },
+      "trial_sha256": "184384ed040e26f15c26e224a19ee849fcaa06a1db33aab5f70f61da496e5158",
+      "prior_sha256": "d234f05304945f9136b3047b7f3eb4237391c02dcbb031a41d38a0f9135e4cb0",
+      "after_sha256": "7f8be926c17f6d3cf8dbcb609df4dc63a753db7b0e91ddd529053ce3be728530"
+    },
+    "torn": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 8,
+        "writes": 1,
+        "flushes": 1,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 9,
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "checks": 6,
+      "reset_ns": 19052661000,
+      "last_check_ns": 19052262000,
+      "stock_observed_ns": 8063715000,
+      "armed_after_reset": false,
+      "freeze": {
+        "samples": 3,
+        "pc": 1174484772,
+        "counter": 55,
+        "frozen_ns": 16113808000,
+        "accepted": 5
+      },
+      "initial_generation": 3,
+      "final_generation": 3,
+      "marked_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 6,
+        "journal_header_reads": 1,
+        "journal_reads": 8,
+        "journal_writes": 1,
+        "journal_torn": true,
+        "journal_write_bytes": 64,
+        "pmic_reads": 24,
+        "pmic_samples": 4,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 32,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          7,
+          0
+        ],
+        "standby_sha256": {
+          "unplugged": "b779936d62e2201681f8b5d3603c60980a118ea12e6a5560288efc857c168257",
+          "charging": "e05f821e63dea3a475c46d719c098a161a4fa41e4b0820585806db467b608bcc",
+          "sensor": "0be44c8f7be00b4e082059334dd02ddd0ec81ed4ec5d8baa54cab11e94d54164"
+        },
+        "refreshes": [
+          "event",
+          "timer",
+          "event"
+        ],
+        "preserved_frame": "299088b492f1ef513a85cd4a74bf3e0fb1eddd23a42c9038d9289407793098ba",
+        "ignored_open_events": 46,
+        "longest_gap_ns": 348253000,
+        "silent_change_ns": 14779046000,
+        "silent_change_checks": 5,
+        "key_restores": 1
+      },
+      "trial_sha256": "184384ed040e26f15c26e224a19ee849fcaa06a1db33aab5f70f61da496e5158",
+      "prior_sha256": "7f8be926c17f6d3cf8dbcb609df4dc63a753db7b0e91ddd529053ce3be728530",
+      "after_sha256": "e4cde084691b8ac18fe08f79838ade0690b82e0e18f230fb24594a8e30e8c413"
+    },
+    "repair": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 14,
+        "writes": 2,
+        "flushes": 2,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 12,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 6,
+      "reset_ns": 16716474000,
+      "last_check_ns": 16539416000,
+      "stock_observed_ns": 7686815000,
+      "armed_after_reset": false,
+      "freeze": null,
+      "initial_generation": 3,
+      "final_generation": 5,
+      "marked_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 14,
+        "journal_header_reads": 1,
+        "journal_reads": 14,
+        "journal_writes": 2,
+        "journal_torn": false,
+        "journal_write_bytes": 1024,
+        "pmic_reads": 24,
+        "pmic_samples": 4,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 32,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          16,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "standby_sha256": {
+          "unplugged": "b779936d62e2201681f8b5d3603c60980a118ea12e6a5560288efc857c168257",
+          "charging": "e05f821e63dea3a475c46d719c098a161a4fa41e4b0820585806db467b608bcc",
+          "alert": "82cbaf0fbdc2061795a8f0e5debc41e46c6db5eccb3e2f61fa714c0717c07982"
+        },
+        "refreshes": [
+          "event",
+          "timer",
+          "event"
+        ],
+        "preserved_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+        "ignored_open_events": 45,
+        "longest_gap_ns": 349731000,
+        "silent_change_ns": 14852854000,
+        "silent_change_checks": 5,
+        "key_restores": 1
+      },
+      "trial_sha256": "83265b54cbe838723dc8d138043cab1631d8cd9b91e4a2a2a5a5fa5d268e9925",
+      "prior_sha256": "e4cde084691b8ac18fe08f79838ade0690b82e0e18f230fb24594a8e30e8c413",
+      "after_sha256": "ba0e99ee85b55fa7fa28f3d18756e92e9c174d94df7d0fa12ed18914015d9e87"
+    },
+    "reopen": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 6,
+        "writes": 0,
+        "flushes": 0,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 10,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 5,
+      "reset_ns": 16402369000,
+      "last_check_ns": 14019297000,
+      "stock_observed_ns": 7473122000,
+      "armed_after_reset": false,
+      "freeze": null,
+      "initial_generation": 5,
+      "final_generation": 5,
+      "marked_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 10,
+        "journal_header_reads": 1,
+        "journal_reads": 6,
+        "journal_writes": 0,
+        "journal_torn": false,
+        "journal_write_bytes": 0,
+        "pmic_reads": 24,
+        "pmic_samples": 4,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 32,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          15,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "standby_sha256": {
+          "unplugged": "b779936d62e2201681f8b5d3603c60980a118ea12e6a5560288efc857c168257",
+          "charging": "e05f821e63dea3a475c46d719c098a161a4fa41e4b0820585806db467b608bcc",
+          "full": "f79b04f3d71fcf1d9b95395501a364172228478fecfd1a87b43aa78601e1d72a"
+        },
+        "refreshes": [
+          "event",
+          "timer",
+          "event"
+        ],
+        "preserved_frame": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+        "ignored_open_events": 45,
+        "longest_gap_ns": 351595000,
+        "silent_change_ns": 15018415000,
+        "silent_change_checks": 5,
+        "key_restores": 1
+      },
+      "trial_sha256": "83265b54cbe838723dc8d138043cab1631d8cd9b91e4a2a2a5a5fa5d268e9925",
+      "prior_sha256": "ba0e99ee85b55fa7fa28f3d18756e92e9c174d94df7d0fa12ed18914015d9e87",
+      "after_sha256": "ba0e99ee85b55fa7fa28f3d18756e92e9c174d94df7d0fa12ed18914015d9e87"
+    }
+  },
+  "admission": {
+    "reader": {
+      "rejected": {
+        "bus_alias": 7,
+        "controller": 7,
+        "dma": 7,
+        "frequency": 7,
+        "clock": 7,
+        "bus_irq": 7,
+        "primary_address": 7,
+        "primary_model": 7,
+        "pmic_irq": 7,
+        "irq_parent": 7,
+        "secondary_address": 7,
+        "secondary_disabled": 7,
+        "reserved_buffer": 7
+      },
+      "reader_sha256": "83265b54cbe838723dc8d138043cab1631d8cd9b91e4a2a2a5a5fa5d268e9925",
+      "mmio_events": 0,
+      "writable_image_unchanged": true
+    },
+    "fixture": {
+      "rejected": {
+        "bus_alias": 7,
+        "controller": 7,
+        "dma": 7,
+        "frequency": 7,
+        "clock": 7,
+        "bus_irq": 7,
+        "primary_address": 7,
+        "primary_model": 7,
+        "pmic_irq": 7,
+        "irq_parent": 7,
+        "secondary_address": 7,
+        "secondary_disabled": 7,
+        "reserved_buffer": 7
+      },
+      "reader_sha256": "184384ed040e26f15c26e224a19ee849fcaa06a1db33aab5f70f61da496e5158",
+      "mmio_events": 0,
+      "writable_image_unchanged": true
+    }
+  },
+  "physical_charging_verified": false,
+  "physical_suspend_verified": false,
+  "battery_percentage": null,
+  "fallback_seconds": 15,
+  "frames": 39
+}

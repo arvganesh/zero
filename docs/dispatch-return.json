@@ -1,0 +1,369 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "host_selected": true,
+  "physical_ownership_verified": false,
+  "host_resets": 0,
+  "temporary_boot": "unverified",
+  "recovery": "unverified",
+  "verified_backup_bytes": 0,
+  "user_area_bytes": 15758000128,
+  "firmware": "5.20.3",
+  "profile": "sim-boot-watch",
+  "reader_sha256": "3a37b59846216671157a1416951809529c250a4b83c144437ccdd4734329444b",
+  "loader_entry": 1166016512,
+  "reader_entry": 1174437888,
+  "input_start": 1275068416,
+  "input_bytes": 20971520,
+  "kernel_bytes": 3145728,
+  "tree_bytes": 86144,
+  "shelf_bytes": 839680,
+  "dtb_shortfall": 128,
+  "cases": {
+    "ready": {
+      "timer": {
+        "budget_ms": 4000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 0,
+        "accepted": 1,
+        "decision_elapsed_ns": 4006647000,
+        "reset_elapsed_ns": 5964126000,
+        "stock_observed_ns": 7169037000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "frames": 14,
+      "observed": {
+        "code": 0,
+        "copied": 4071552,
+        "parked_samples": 0,
+        "pc": null,
+        "source_unchanged": true,
+        "mailbox_ready": true
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 22
+      },
+      "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+    },
+    "header": {
+      "timer": {
+        "budget_ms": 1000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 1,
+        "accepted": 0,
+        "decision_elapsed_ns": 1001611000,
+        "reset_elapsed_ns": 1001817000,
+        "stock_observed_ns": 7292209000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 0,
+      "observed": {
+        "code": 1,
+        "copied": 0,
+        "parked_samples": 3,
+        "pc": 1166016768,
+        "source_unchanged": true,
+        "mailbox_ready": false
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false
+      },
+      "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+    },
+    "kernel": {
+      "timer": {
+        "budget_ms": 1000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 1,
+        "accepted": 0,
+        "decision_elapsed_ns": 1010246000,
+        "reset_elapsed_ns": 1010589000,
+        "stock_observed_ns": 7724077000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 0,
+      "observed": {
+        "code": 2,
+        "copied": 0,
+        "parked_samples": 3,
+        "pc": 1166016768,
+        "source_unchanged": true,
+        "mailbox_ready": false
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false
+      },
+      "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+    },
+    "tree": {
+      "timer": {
+        "budget_ms": 1000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 1,
+        "accepted": 0,
+        "decision_elapsed_ns": 1010242000,
+        "reset_elapsed_ns": 1010518000,
+        "stock_observed_ns": 7850234000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 0,
+      "observed": {
+        "code": 3,
+        "copied": 0,
+        "parked_samples": 3,
+        "pc": 1166016768,
+        "source_unchanged": true,
+        "mailbox_ready": false
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false
+      },
+      "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+    },
+    "shelf": {
+      "timer": {
+        "budget_ms": 1000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 1,
+        "accepted": 0,
+        "decision_elapsed_ns": 1010300000,
+        "reset_elapsed_ns": 1010726000,
+        "stock_observed_ns": 7839375000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 0,
+      "observed": {
+        "code": 4,
+        "copied": 0,
+        "parked_samples": 3,
+        "pc": 1166016768,
+        "source_unchanged": true,
+        "mailbox_ready": false
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false
+      },
+      "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+    },
+    "bad_copy": {
+      "timer": {
+        "budget_ms": 1000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 1,
+        "accepted": 0,
+        "decision_elapsed_ns": 1010097000,
+        "reset_elapsed_ns": 1010281000,
+        "stock_observed_ns": 7756909000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 0,
+      "observed": {
+        "code": 5,
+        "copied": 4071552,
+        "parked_samples": 3,
+        "pc": 1166016768,
+        "source_unchanged": true,
+        "mailbox_ready": false
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false
+      },
+      "loader_sha256": "d98ca9c641fa866894ff0a0e46ed94005cdc83387caf97dceca7fef3e8517ea8"
+    },
+    "cut_copy": {
+      "timer": {
+        "budget_ms": 1000,
+        "arms": 1,
+        "pending_after_reset": false,
+        "expirations": 1,
+        "accepted": 0,
+        "decision_elapsed_ns": 1010262000,
+        "reset_elapsed_ns": 1010470000,
+        "stock_observed_ns": 7345680000
+      },
+      "guest_resets": 1,
+      "watchdog_events": 1,
+      "frames": 0,
+      "observed": {
+        "code": 6,
+        "copied": 1572864,
+        "parked_samples": 3,
+        "pc": 1166016768,
+        "source_unchanged": true,
+        "mailbox_ready": false
+      },
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false
+      },
+      "loader_sha256": "9d6109b0ff5e4ceaa62863cf841bc54c5ae3e8c2c3811cd475a7c6f8230a2a15"
+    }
+  }
+}

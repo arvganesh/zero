@@ -1,0 +1,60 @@
+{
+  "status": "matched",
+  "hardware_ready": false,
+  "wake_verified": false,
+  "suspend_verified": false,
+  "hall": {
+    "provider": "SoC",
+    "pin": 14,
+    "flags": 0,
+    "mux": 0,
+    "input_enabled": true,
+    "bias_disabled": true,
+    "enable_active_high": true,
+    "wakeup_source": false,
+    "interrupt_declared": false,
+    "closed_level_verified": false
+  },
+  "pin_controller": {
+    "base": 268480512,
+    "size": 4096,
+    "regmap_base": 268455936,
+    "regmap_size": 4096,
+    "parent_spi": 86,
+    "parent_flags": 4,
+    "parent_intid": 118
+  },
+  "pmic": {
+    "chip": "BD71828",
+    "bus": 1,
+    "address": 75,
+    "irq_pin": 62,
+    "irq_flags": 8,
+    "wakeup_source": true
+  },
+  "pogo": {
+    "version": 2,
+    "wakeup_source": true,
+    "key_pin": 36,
+    "charge_pin": 12,
+    "adc_channel": 1,
+    "keys": [
+      {
+        "pin": 33,
+        "code": 109
+      },
+      {
+        "pin": 34,
+        "code": 104
+      }
+    ]
+  },
+  "probes": {
+    "hall_probe_completed": true,
+    "hall_gpio_parsed": true,
+    "pmic_lid_probe_seen": true,
+    "pogo_reported_unavailable": true,
+    "power_key_registered": true,
+    "wake_verified": false
+  }
+}

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+kill -0 1
+echo "ZERO supervisor alive after child exit"
+poweroff -f

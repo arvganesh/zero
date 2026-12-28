@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; object-src 'none'; form-action 'none'; base-uri 'none'; connect-src 'none'; worker-src 'none';">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zero · Reading room</title>
+<style>/*STYLE*/</style></head>
+<body>
+<header class="apphead">
+  <div class="wordmark"><svg aria-hidden="true" viewBox="0 0 42 38" width="39" height="36"><path fill="#18654f" d="M1 6q10-1 17 7v23Q12 29 1 29zM40 6q-10-1-17 7v23q7-7 17-7z"/><path fill="#da7142" d="M20.5 0l1.8 4.4L27 6.2l-4.7 1.9-1.8 4.7-2-4.7L14 6.2l4.5-1.8z"/><path fill="none" stroke="#f5f5ec" d="M5 12q5 0 10 5m-10 1q5 0 10 5m21-11q-5 0-10 5m10 1q-5 0-10 5"/></svg>Zero</div>
+  <nav aria-label="Main">
+    <button data-view="reader" class="selected"><i data-i="book"></i>Reader</button>
+    <button data-view="library"><i data-i="books"></i>Library</button>
+    <button data-view="lab"><i data-i="chart"></i>Benchmarks</button>
+  </nav>
+  <div class="actions">
+    <button class="icon" data-action="transfer" title="Wireless transfer" aria-label="Wireless transfer"><i data-i="wifi"></i></button>
+    <button class="primary" data-action="open"><i data-i="plus"></i>Open book</button>
+    <input id="upload" type="file" accept=".epub,.txt" hidden>
+  </div>
+</header>
+<main id="reader" class="reader view">
+  <section class="desk" aria-label="Reading area">
+    <div class="tools">
+      <button id="toc" title="Contents and bookmarks"><i data-i="list"></i><span id="booktitle"></span><i data-i="down"></i></button>
+      <div>
+        <button class="icon" id="find" title="Find in book · /" aria-label="Find in book"><i data-i="find"></i></button>
+        <button class="icon" id="style" title="Typography and theme" aria-label="Typography and theme">Aa</button>
+        <button class="icon" id="bookmark" title="Bookmark page" aria-label="Bookmark page"><i data-i="bookmark"></i></button>
+        <button class="icon" id="focus" aria-label="Toggle focus mode" title="Focus mode · F"><i data-i="expand"></i></button>
+        <button class="icon" id="mobileInfo" title="Inspector" aria-label="Open inspector"><i data-i="activity"></i></button>
+      </div>
+    </div>
+    <div id="stage">
+      <button id="prev" class="arrow" aria-label="Previous page"><i data-i="left"></i></button>
+      <div id="page" tabindex="0" role="region" aria-label="Book page">
+        <canvas id="sheet" width="1000" height="1370" aria-hidden="true"></canvas>
+        <div id="spoken" class="sr" aria-live="polite"></div>
+      </div>
+      <button id="next" class="arrow" aria-label="Next page"><i data-i="right"></i></button>
+    </div>
+    <div class="pagebar">
+      <button class="icon" id="map" aria-label="Book map" title="Book map · M"><i data-i="map"></i></button>
+      <button id="position" title="Jump to page"></button>
+      <input type="range" min="1" max="1" value="1" id="seek" aria-label="Seek to page">
+      <span id="percent"></span>
+    </div>
+  </section>
+  <aside id="inspector" aria-label="Inspector">
+    <div class="inspectTitle"><h2>Inspector</h2><div class="running"><b></b> Live</div><button id="closeInfo" class="icon" aria-label="Close inspector"><i data-i="x"></i></button></div>
+    <div class="seg" id="sideNav"><button class="on" data-tab="performance">Performance</button><button data-tab="reading">Reading stats</button></div>
+    <section id="performance">
+      <div class="block">
+        <div class="row"><h3>Page cache</h3><button class="small" id="reset" title="Reset cache measurements"><i data-i="reset"></i>Reset</button></div>
+        <div id="slots" aria-label="Page buffers"></div>
+        <div class="legend"><span><b class="key now"></b>Current</span><span><b class="key ready"></b>Ready</span><span><b class="key empty"></b>Empty</span></div>
+        <div class="meters">
+          <div><label>Hit rate</label><strong id="hitRate"></strong></div><div><label>Rendered</label><strong id="renders"></strong></div><div><label>Unused</label><strong id="unused"></strong></div>
+        </div>
+        <div class="caption" id="cacheMessage"></div>
+      </div>
+      <div class="block">
+        <div class="row"><h3>Last page turn</h3><span id="result"></span></div>
+        <div id="pipeline"></div>
+        <button class="detail" id="trace"><i data-i="terminal"></i>Trace the handoff <i data-i="right"></i></button>
+      </div>
+      <div class="block">
+        <h3>Cache settings</h3>
+        <div class="row controls"><label for="policy">Strategy</label>
+        <select id="policy"><option value="5">Smart</option><option value="0">On demand</option><option value="1">Next page</option><option value="2">Adaptive</option><option value="3">Symmetric</option><option value="4">Directional</option></select></div>
+        <div class="row controls"><label for="capacity">Window</label>
+        <select id="capacity"><option>3</option><option>5</option><option selected>7</option><option>11</option><option>21</option></select></div>
+        <p class="caption" id="strategy"></p>
+      </div>
+      <div id="footprint" class="caption"></div><div class="block footnote"><i data-i="chip"></i> <span>Rust cache · WebAssembly<br>Browser timings, excluding panel refresh</span></div>
+    </section>
+    <section id="reading" hidden></section>
+  </aside>
+</main>
+<main class="collection view" hidden id="library"></main>
+<main class="collection view" hidden id="lab"></main>
+<dialog id="dialog"><div class="row"><h2 id="dialogTitle"></h2><button id="dismiss" class="icon" aria-label="Close"><i data-i="x"></i></button></div><div id="modal"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>Drop a TXT or EPUB here</div>
+<noscript>Open this file in a browser with JavaScript enabled.</noscript>
+<script>'use strict';
+const DATA=/*DATA*/;
+const binary='/*WASM*/';
+/*JS*/
+</script></body></html>

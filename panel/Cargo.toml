@@ -1,0 +1,12 @@
+[package]
+name = "inklab-panel"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Allocation-free InkLab raster conversion and panel buffer ownership"
+
+[lib]
+path = "src/lib.rs"
+
+[dev-dependencies]
+inklab = { path = ".." }

@@ -1,0 +1,8 @@
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.aarch64-unknown-none]
+rustflags = ["-C", "link-arg=-Tkernel.ld"]
+
+[target.armv7a-none-eabi]
+rustflags = ["-C", "link-arg=-zmax-page-size=4096", "-C", "link-arg=--defsym=ARM32=1", "-C", "link-arg=-Tkernel.ld"]

@@ -1,0 +1,173 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "host_selected": true,
+  "temporary_boot": "unverified",
+  "recovery": "unverified",
+  "host_resets": 0,
+  "verified_backup_bytes": 0,
+  "physical_ownership_verified": false,
+  "physical_boot_image_used": false,
+  "firmware": "5.20.3",
+  "user_area_bytes": 15758000128,
+  "reader_sha256": "3a37b59846216671157a1416951809529c250a4b83c144437ccdd4734329444b",
+  "profile": "sim-boot-watch",
+  "saved_geometry": {
+    "area_sectors": [
+      8192,
+      8192
+    ],
+    "sector_bytes": 512,
+    "area_bytes": [
+      4194304,
+      4194304
+    ],
+    "read_only": [
+      true,
+      true
+    ],
+    "user_area_bytes": 15758000128
+  },
+  "linux_boot_areas": [
+    4194304,
+    4194304
+  ],
+  "control": {
+    "linux": "5.15.41-lab126",
+    "partitions": 10,
+    "init_started": true,
+    "dm0_mounted": true,
+    "loop_sectors": 23879631,
+    "user_store": "mounted",
+    "reservation_warning": true,
+    "waveform_warning": true,
+    "kernel_read_bytes": 10658807,
+    "stock_arm32_entry": true,
+    "p8_read_after_entry": true,
+    "p10_header_read": true,
+    "overlay_write_partitions": [
+      10
+    ],
+    "base_unchanged": true
+  },
+  "ready": {
+    "timer": {
+      "budget_ms": 4000,
+      "arms": 1,
+      "pending_after_reset": false,
+      "expirations": 0,
+      "accepted": 1,
+      "decision_elapsed_ns": 4003043000,
+      "reset_elapsed_ns": 5678596000,
+      "stock_observed_ns": 7700744000
+    },
+    "guest_resets": 1,
+    "watchdog_events": 0,
+    "frames": 14,
+    "observed": {
+      "code": 0,
+      "copied": 4071552,
+      "parked_samples": 0,
+      "pc": null,
+      "source_unchanged": true,
+      "mailbox_ready": true
+    },
+    "stock": {
+      "linux": "5.15.41-lab126",
+      "partitions": 10,
+      "init_started": true,
+      "dm0_mounted": true,
+      "loop_sectors": 23879631,
+      "user_store": "mounted",
+      "reservation_warning": true,
+      "waveform_warning": true,
+      "kernel_read_bytes": 10658807,
+      "stock_arm32_entry": true,
+      "p8_read_after_entry": true,
+      "p10_header_read": true,
+      "overlay_write_partitions": [
+        10
+      ],
+      "base_unchanged": true
+    },
+    "boot_model": {
+      "boot_area_bytes": 4194304,
+      "in_memory": true
+    },
+    "io": {
+      "snapshot_setup_writes": 2,
+      "guest_block_reads": 0,
+      "guest_block_writes": 0,
+      "msdc_mmio": 0,
+      "hardware_ready": false,
+      "touch_transfers": 22
+    },
+    "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+  },
+  "interrupted": {
+    "timer": {
+      "budget_ns": 480000000,
+      "decision_ns": 480000000,
+      "reset_ns": 480006944,
+      "stock_ns": 56595638304,
+      "armed_after_reset": false,
+      "expirations": 1,
+      "arms": 1,
+      "accepted": 0
+    },
+    "copied": {
+      "kernel": [
+        1492004,
+        1492004
+      ],
+      "tree": [
+        0,
+        0
+      ],
+      "shelf": [
+        0,
+        0
+      ],
+      "phase": "kernel"
+    },
+    "host_wait_ms": 13042,
+    "guest_resets": 1,
+    "watchdog_events": 1,
+    "completion_record_empty": true,
+    "input_unchanged": true,
+    "request_unanswered": true,
+    "stock": {
+      "linux": "5.15.41-lab126",
+      "partitions": 10,
+      "init_started": true,
+      "dm0_mounted": true,
+      "loop_sectors": 23879631,
+      "user_store": "mounted",
+      "reservation_warning": true,
+      "waveform_warning": true,
+      "kernel_read_bytes": 10658807,
+      "stock_arm32_entry": true,
+      "p8_read_after_entry": true,
+      "p10_header_read": true,
+      "overlay_write_partitions": [
+        10
+      ],
+      "base_unchanged": true
+    },
+    "mmc_before_init": 4,
+    "boot_model": {
+      "boot_area_bytes": 4194304,
+      "in_memory": true
+    },
+    "io": {
+      "snapshot_setup_writes": 2,
+      "guest_block_reads": 0,
+      "guest_block_writes": 0,
+      "msdc_mmio": 0,
+      "hardware_ready": false
+    },
+    "clock_shift": 4,
+    "loader_sha256": "c9d7c44dd89fda4c59a63c53b2a211dd87eb74c36b29d54f9e49800d9399925c"
+  }
+}

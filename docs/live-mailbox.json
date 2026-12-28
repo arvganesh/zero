@@ -1,0 +1,29 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "attached_drives": 0,
+  "disabled_preserved_memory": true,
+  "boot_only_preserved_pulse": true,
+  "stale_cleared_on_start": true,
+  "virtual_timeout_ns": 20000000,
+  "virtual_interval_ns": 30000000,
+  "retry_ns": 1000000,
+  "cases": {
+    "no_ack": 0,
+    "missing": 0,
+    "zero": 0,
+    "previous_attempt": 0,
+    "stale": 1,
+    "backwards": 1,
+    "half_range": 1,
+    "zero_after_wrap": 1,
+    "wrong_nonce": 1,
+    "skip_wrap": 5,
+    "torn_completed": 2
+  },
+  "single_bit_errors_expired": 128,
+  "runtime_bit_errors_expired": 128,
+  "repeated_expirations": 0,
+  "instances": 269
+}

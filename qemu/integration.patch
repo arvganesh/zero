@@ -1,0 +1,160 @@
+diff --git a/hw/arm/Kconfig b/hw/arm/Kconfig
+index a55b44d..cc6efa8 100644
+--- a/hw/arm/Kconfig
++++ b/hw/arm/Kconfig
+@@ -26,6 +26,8 @@ config ARM_VIRT
+     select PL061 # GPIO
+     select GPIO_PWR
+     select PLATFORM_BUS
++    select INKLAB_EPD
++    select SD
+     select SMBIOS
+     select VIRTIO_MMIO
+     select ACPI_PCI
+diff --git a/hw/arm/meson.build b/hw/arm/meson.build
+index ac473ce..a290419 100644
+--- a/hw/arm/meson.build
++++ b/hw/arm/meson.build
+@@ -1,6 +1,6 @@
+ arm_ss = ss.source_set()
+ arm_ss.add(files('boot.c'))
+-arm_ss.add(when: 'CONFIG_ARM_VIRT', if_true: files('virt.c'))
++arm_ss.add(when: 'CONFIG_ARM_VIRT', if_true: files('virt.c', 'amaro.c'))
+ arm_ss.add(when: 'CONFIG_ACPI', if_true: files('virt-acpi-build.c'))
+ arm_ss.add(when: 'CONFIG_DIGIC', if_true: files('digic_boards.c'))
+ arm_ss.add(when: 'CONFIG_EMCRAFT_SF2', if_true: files('msf2-som.c'))
+diff --git a/hw/arm/virt.c b/hw/arm/virt.c
+index a96452f..305212a 100644
+--- a/hw/arm/virt.c
++++ b/hw/arm/virt.c
+@@ -41,6 +41,7 @@
+ #include "hw/vfio/vfio-calxeda-xgmac.h"
+ #include "hw/vfio/vfio-amd-xgbe.h"
+ #include "hw/display/ramfb.h"
++#include "hw/display/inklab-epd.h"
+ #include "net/net.h"
+ #include "system/device_tree.h"
+ #include "system/numa.h"
+@@ -183,6 +184,7 @@ static const MemMapEntry base_memmap[] = {
+     [VIRT_NVDIMM_ACPI] =        { 0x09090000, NVDIMM_ACPI_IO_LEN},
+     [VIRT_PVTIME] =             { 0x090a0000, 0x00010000 },
+     [VIRT_SECURE_GPIO] =        { 0x090b0000, 0x00001000 },
++    [VIRT_INKLAB_EPD] =         { 0x090c0000, 0x00001000 },
+     [VIRT_MMIO] =               { 0x0a000000, 0x00000200 },
+     /* ...repeating for a total of NUM_VIRTIO_TRANSPORTS, each of that size */
+     [VIRT_PLATFORM_BUS] =       { 0x0c000000, 0x02000000 },
+@@ -236,6 +238,7 @@ static const int a15irqmap[] = {
+     [VIRT_GIC_V2M] = 48, /* ...to 48 + NUM_GICV2M_SPIS - 1 */
+     [VIRT_SMMU] = 74,    /* ...to 74 + NUM_SMMU_IRQS - 1 */
+     [VIRT_PLATFORM_BUS] = 112, /* ...to 112 + PLATFORM_BUS_NUM_IRQS -1 */
++    [VIRT_INKLAB_EPD] = 176,
+ };
+ 
+ static void create_randomness(MachineState *ms, const char *node)
+@@ -1008,6 +1011,28 @@ static void create_rtc(const VirtMachineState *vms)
+     g_free(nodename);
+ }
+ 
++static void create_inklab_epd(const VirtMachineState *vms)
++{
++    char *nodename;
++    hwaddr base = vms->memmap[VIRT_INKLAB_EPD].base;
++    hwaddr size = vms->memmap[VIRT_INKLAB_EPD].size;
++    int irq = vms->irqmap[VIRT_INKLAB_EPD];
++    MachineState *ms = MACHINE(vms);
++
++    sysbus_create_simple(TYPE_INKLAB_EPD, base,
++                         qdev_get_gpio_in(vms->gic, irq));
++
++    nodename = g_strdup_printf("/inklab-epd@%" PRIx64, base);
++    qemu_fdt_add_subnode(ms->fdt, nodename);
++    qemu_fdt_setprop_string(ms->fdt, nodename, "compatible", "inklab,epd");
++    qemu_fdt_setprop_sized_cells(ms->fdt, nodename, "reg",
++                                 2, base, 2, size);
++    qemu_fdt_setprop_cells(ms->fdt, nodename, "interrupts",
++                           GIC_FDT_IRQ_TYPE_SPI, irq,
++                           GIC_FDT_IRQ_FLAGS_LEVEL_HI);
++    g_free(nodename);
++}
++
+ static DeviceState *gpio_key_dev;
+ static void virt_powerdown_req(Notifier *n, void *opaque)
+ {
+@@ -2411,6 +2436,8 @@ static void machvirt_init(MachineState *machine)
+ 
+     create_rtc(vms);
+ 
++    create_inklab_epd(vms);
++
+     create_pcie(vms);
+ 
+     if (has_ged && aarch64 && firmware_loaded && virt_is_acpi_enabled(vms)) {
+diff --git a/hw/display/Kconfig b/hw/display/Kconfig
+index 1e95ab2..1c83f47 100644
+--- a/hw/display/Kconfig
++++ b/hw/display/Kconfig
+@@ -138,6 +138,10 @@ config XLNX_DISPLAYPORT
+     # defaults to "N", enabled by specific boards
+     depends on PIXMAN
+ 
++config INKLAB_EPD
++    bool
++    default y if ARM_VIRT
++
+ config DM163
+     bool
+ 
+diff --git a/hw/display/meson.build b/hw/display/meson.build
+index 90e6c04..7aaf614 100644
+--- a/hw/display/meson.build
++++ b/hw/display/meson.build
+@@ -144,4 +144,7 @@ endif
+ 
+ system_ss.add(when: 'CONFIG_OMAP', if_true: files('omap_lcdc.c'))
+ 
++# InkLab synthetic EPD display sink
++system_ss.add(when: 'CONFIG_INKLAB_EPD', if_true: files('inklab-epd.c', 'amaro-hwtcon.c'))
++
+ modules += { 'hw-display': hw_display_modules }
+diff --git a/hw/input/meson.build b/hw/input/meson.build
+index 90a2149..b4e851a 100644
+--- a/hw/input/meson.build
++++ b/hw/input/meson.build
+@@ -1,3 +1,4 @@
++system_ss.add(when: 'CONFIG_INKLAB_EPD', if_true: files('amaro-touch.c'))
+ system_ss.add(files('hid.c'))
+ system_ss.add(when: 'CONFIG_ADB', if_true: files('adb.c', 'adb-mouse.c', 'adb-kbd.c'))
+ system_ss.add(when: 'CONFIG_PCKBD', if_true: files('pckbd.c'))
+diff --git a/hw/sd/meson.build b/hw/sd/meson.build
+index b43d45b..f092b69 100644
+--- a/hw/sd/meson.build
++++ b/hw/sd/meson.build
+@@ -1,3 +1,4 @@
++system_ss.add(when: 'CONFIG_ARM_VIRT', if_true: files('amaro-msdc.c'))
+ system_ss.add(when: 'CONFIG_PL181', if_true: files('pl181.c'))
+ system_ss.add(when: 'CONFIG_SD', if_true: files('sd.c', 'core.c'))
+ system_ss.add(when: 'CONFIG_SDHCI', if_true: files('sdhci.c'))
+diff --git a/include/hw/arm/virt.h b/include/hw/arm/virt.h
+index c8e94e6..5f56e02 100644
+--- a/include/hw/arm/virt.h
++++ b/include/hw/arm/virt.h
+@@ -79,6 +79,7 @@ enum {
+     VIRT_ACPI_GED,
+     VIRT_NVDIMM_ACPI,
+     VIRT_PVTIME,
++    VIRT_INKLAB_EPD,
+     VIRT_LOWMEMMAP_LAST,
+ };
+ 
+diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
+index 3136d15..2860e5f 100644
+--- a/tests/qtest/meson.build
++++ b/tests/qtest/meson.build
+@@ -248,6 +248,7 @@ qtests_arm = \
+ 
+ # TODO: once aarch64 TCG is fixed on ARM 32 bit host, make bios-tables-test unconditional
+ qtests_aarch64 = \
++  (config_all_devices.has_key('CONFIG_INKLAB_EPD') ? ['inklab-epd-test'] : []) + \
+   (cpu != 'arm' and unpack_edk2_blobs ? ['bios-tables-test'] : []) +                            \
+   (config_all_accel.has_key('CONFIG_TCG') and config_all_devices.has_key('CONFIG_TPM_TIS_SYSBUS') ?            \
+     ['tpm-tis-device-test', 'tpm-tis-device-swtpm-test'] : []) +                                         \

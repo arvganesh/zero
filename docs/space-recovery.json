@@ -1,0 +1,77 @@
+{
+  "simulation": "passed",
+  "hardware_ready": false,
+  "physical_power_loss_verified": false,
+  "reader_sha256": "415af6032b71d6e0c1037e932d41e101310a8fc67b38418a4343886481d36bbf",
+  "mmc_events": 0,
+  "starts": [
+    0,
+    0,
+    0,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    5
+  ],
+  "first_prefixes": [
+    64,
+    54
+  ],
+  "marked_sha256": "6a980acadf9bf3db5ab9f798c024bbfd6dff0ee8230087e2091bc95ae40e308e",
+  "before": [
+    "14ab2840e495aa4205bb8ab665956d36dc0e94507583778000ed855a4498d75d",
+    "af1e20014dc2b6ca432694d88b9e1d540ddacef3ba5c691e19f39b0faf600d77"
+  ],
+  "failures": {
+    "quota": {
+      "warning_sha256": "6ff4ecf4e3fce3d12af2f3d5765f32f54ae41c9355fa40173064df4196c030f9",
+      "displayed_sha256": "6f1c0f204133567820d2b888109d7774957b664ca26a41726fef3fe827f1da75",
+      "saved_sha256": "14ab2840e495aa4205bb8ab665956d36dc0e94507583778000ed855a4498d75d",
+      "other_sha256": null,
+      "resumed": true,
+      "continued": true,
+      "acknowledged": false
+    },
+    "write": {
+      "warning_sha256": "6ff4ecf4e3fce3d12af2f3d5765f32f54ae41c9355fa40173064df4196c030f9",
+      "displayed_sha256": "6f1c0f204133567820d2b888109d7774957b664ca26a41726fef3fe827f1da75",
+      "saved_sha256": "14ab2840e495aa4205bb8ab665956d36dc0e94507583778000ed855a4498d75d",
+      "other_sha256": "af1e20014dc2b6ca432694d88b9e1d540ddacef3ba5c691e19f39b0faf600d77",
+      "resumed": true,
+      "continued": true,
+      "acknowledged": false
+    },
+    "prefix": {
+      "warning_sha256": "6ff4ecf4e3fce3d12af2f3d5765f32f54ae41c9355fa40173064df4196c030f9",
+      "displayed_sha256": "6f1c0f204133567820d2b888109d7774957b664ca26a41726fef3fe827f1da75",
+      "saved_sha256": "14ab2840e495aa4205bb8ab665956d36dc0e94507583778000ed855a4498d75d",
+      "other_sha256": "3663cb7753bef97d9f6e5d68731882ed8e574b0ef88a030cf7ed5361509f1dab",
+      "resumed": true,
+      "continued": true,
+      "acknowledged": false
+    },
+    "sync": {
+      "warning_sha256": "6ff4ecf4e3fce3d12af2f3d5765f32f54ae41c9355fa40173064df4196c030f9",
+      "displayed_sha256": "6f1c0f204133567820d2b888109d7774957b664ca26a41726fef3fe827f1da75",
+      "saved_sha256": "14ab2840e495aa4205bb8ab665956d36dc0e94507583778000ed855a4498d75d",
+      "other_sha256": "44c5d6d8805c23bea03a1c6100f6e7b95b39a1188a4f036e3b780984f55ab6a6",
+      "resumed": true,
+      "continued": true,
+      "acknowledged": false
+    }
+  },
+  "sync_retry": [
+    "14ab2840e495aa4205bb8ab665956d36dc0e94507583778000ed855a4498d75d",
+    "44c5d6d8805c23bea03a1c6100f6e7b95b39a1188a4f036e3b780984f55ab6a6"
+  ],
+  "after": [
+    "25fb7299da909018cda20c2ac7bf3d39a1b356a65a836ea8cd6ef4c6f0b717fc",
+    "44c5d6d8805c23bea03a1c6100f6e7b95b39a1188a4f036e3b780984f55ab6a6"
+  ],
+  "page": 2,
+  "bookmarks": 1,
+  "generation": 5
+}

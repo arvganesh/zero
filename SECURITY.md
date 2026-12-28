@@ -1,0 +1,18 @@
+# Zero security and privacy
+
+Zero is a local prototype. Use books and devices you trust. It has not undergone an independent security review.
+
+## Data flow
+
+- Each standalone reader has no telemetry, account, remote font, background sync or server dependency. Its generated content security policy pins the inline script by hash, permits WebAssembly and blocks network connections. Imported publisher HTML is never inserted into the application. The parser extracts text from detached XML documents. Pocket HTML escapes book text and contains no scripts.
+- A document fingerprint identifies a local copy. The normalized text, title and author live in the browser's IndexedDB. Positions, bookmarks, reading time, preferences and aggregate history use local storage. These are unencrypted and visible to users of that browser profile. The address of a local file can affect storage availability.
+- In the reader and benchmark lab, remove an imported book from its library menu. To erase aggregate activity use Reading stats → Reset statistics. Disable tracking there to stop collecting time and turn counts. Those controls do not delete original downloads, wireless inbox files, exported CSVs, backups or browser download history.
+- The simulator has separate storage. Its books use IndexedDB `inklab-simulator-v1` and its local storage keys start with `inklab-sim1.`. The lab uses `inklab-reader-v1` and `inklab2.`. Separate names prevent accidental mixing but provide no access control. In the simulator, **M → Activity → Track reading** stops new counts. To erase simulator history or imports, clear only its database and prefixed keys in browser storage tools. The simulated sleep screen shows the current title and progress.
+- The [display test PDF](samples/Zero-Display-Test.pdf) contains static grayscale plates. Use USB for an offline comparison as described in the [panel guide](docs/panel-test.md). No firmware changes are needed.
+- The browser accepts a maximum of 12 MiB per input, 4,096 ZIP directory entries, 512 spine entries, 3 MiB per inflated XML component, 14 MiB of total inflated selected components, and two million text characters. ZIP entries are decoded in memory. The reader checks the actual expanded length and CRC, discards active elements, and rejects internal entity declarations. **Residual risk** includes pathological XML, CPU or memory exhaustion, browser decoder defects and unsupported encodings. Parsing currently runs in the reader's browser context. It is not a separate process sandbox. Large books can block input during layout.
+- The [wireless receiver](docs/transfer.md) must be explicitly launched and is loopback-only by default. A QR code contains a secret. Verify the fingerprint through a trusted channel before pairing. Prefer the pinned sender script. Use a trusted network, never forward the port, and cancel if you cannot authenticate the peer. It does not provide remote access to a library. Saved files still require manual import.
+- Guest tests disable virtual networking. Their synchronous shared-memory protocol trusts both endpoints. The microkernel uses cooperative scheduling, masks interrupts and fails closed on unexpected exceptions. It provides no production security guarantee. Never use either binary as a firmware package.
+
+## Before public distribution
+
+Move document processing into a resource-limited worker, isolate storage from parser input, test adversarial EPUB fixtures and verify refresh and recovery behavior on a supported board. Review dependencies and integration licenses. Establish a private disclosure channel before inviting outside submissions. Keep private books, tokens, screenshots containing personal data and firmware out of issues and source archives.

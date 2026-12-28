@@ -1,0 +1,446 @@
+{
+  "simulation": "passed",
+  "synthetic": true,
+  "hardware_ready": false,
+  "firmware": "5.20.3",
+  "recovery": "unverified",
+  "temporary_boot": "unverified",
+  "verified_backup_bytes": 0,
+  "physical_power_loss_verified": false,
+  "profile": "sim-live-power",
+  "journal_bytes": 33280,
+  "initial_generation": 3,
+  "final_generation": 3,
+  "journal_unchanged": true,
+  "host_resets": 0,
+  "reader_sha256": "7643685d1feac2ca82e81d7904a6b769d0b64b73cdb3a5135307cd3f342a54d3",
+  "cold_launches": 5,
+  "caption_pixels": 2684,
+  "prompt_pixels": 6669,
+  "frames": 61,
+  "cases": {
+    "absent": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": null,
+      "frames": 12,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 2,
+      "reset_ns": 7519007000,
+      "last_check_ns": 6511324000,
+      "stock_observed_ns": 7849712000,
+      "armed_after_reset": false,
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 12,
+        "journal_header_reads": 0,
+        "journal_reads": 0,
+        "journal_writes": 0,
+        "journal_torn": false,
+        "journal_write_bytes": 0,
+        "journal_identity_probes": 0,
+        "pmic_reads": 18,
+        "pmic_samples": 3,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 24,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0
+        ],
+        "cover_restores": 3,
+        "checks_while_charging": 2,
+        "standby_sha256": {
+          "unplugged": "487d5accba2c853019b8d72e24ab243dcd1318f09846685bd1c036696a12fdf1",
+          "charging": "6bcdd47a0e6699a2490553d562f27b0465798b5637d71ab6efd03ca38535f748"
+        }
+      },
+      "page_sha256": "94d70329a414c90a594014530b95af881fd67bf6e667b3ac5fb49a5b26020aee",
+      "dialog_sha256": "1216ca16f01c84dc57344d9eec6eb1dba7eb1adea134b67abb25324792032f39"
+    },
+    "unbound": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 0,
+        "writes": 0,
+        "flushes": 0,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 12,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 2,
+      "reset_ns": 7464689000,
+      "last_check_ns": 6520634000,
+      "stock_observed_ns": 8027481000,
+      "armed_after_reset": false,
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 12,
+        "journal_header_reads": 1,
+        "journal_reads": 0,
+        "journal_writes": 0,
+        "journal_torn": false,
+        "journal_write_bytes": 0,
+        "journal_identity_probes": 0,
+        "pmic_reads": 18,
+        "pmic_samples": 3,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 24,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0
+        ],
+        "cover_restores": 3,
+        "checks_while_charging": 2,
+        "standby_sha256": {
+          "unplugged": "487d5accba2c853019b8d72e24ab243dcd1318f09846685bd1c036696a12fdf1",
+          "charging": "6bcdd47a0e6699a2490553d562f27b0465798b5637d71ab6efd03ca38535f748"
+        }
+      },
+      "page_sha256": "94d70329a414c90a594014530b95af881fd67bf6e667b3ac5fb49a5b26020aee",
+      "dialog_sha256": "1216ca16f01c84dc57344d9eec6eb1dba7eb1adea134b67abb25324792032f39"
+    },
+    "foreign": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 0,
+        "writes": 0,
+        "flushes": 0,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 12,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 2,
+      "reset_ns": 7547940000,
+      "last_check_ns": 6514794000,
+      "stock_observed_ns": 7836988000,
+      "armed_after_reset": false,
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 12,
+        "journal_header_reads": 1,
+        "journal_reads": 0,
+        "journal_writes": 0,
+        "journal_torn": false,
+        "journal_write_bytes": 0,
+        "journal_identity_probes": 3,
+        "pmic_reads": 18,
+        "pmic_samples": 3,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 24,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0
+        ],
+        "cover_restores": 3,
+        "checks_while_charging": 2,
+        "standby_sha256": {
+          "unplugged": "487d5accba2c853019b8d72e24ab243dcd1318f09846685bd1c036696a12fdf1",
+          "charging": "6bcdd47a0e6699a2490553d562f27b0465798b5637d71ab6efd03ca38535f748"
+        }
+      },
+      "page_sha256": "94d70329a414c90a594014530b95af881fd67bf6e667b3ac5fb49a5b26020aee",
+      "dialog_sha256": "1216ca16f01c84dc57344d9eec6eb1dba7eb1adea134b67abb25324792032f39"
+    },
+    "denied": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 8,
+        "writes": 1,
+        "flushes": 0,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 14,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 2,
+      "reset_ns": 7586027000,
+      "last_check_ns": 6520716000,
+      "stock_observed_ns": 7376084000,
+      "armed_after_reset": false,
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 14,
+        "journal_header_reads": 1,
+        "journal_reads": 8,
+        "journal_writes": 1,
+        "journal_torn": false,
+        "journal_write_bytes": 0,
+        "journal_identity_probes": 4,
+        "pmic_reads": 18,
+        "pmic_samples": 3,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 24,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0
+        ],
+        "cover_restores": 3,
+        "checks_while_charging": 2,
+        "standby_sha256": {
+          "unplugged": "487d5accba2c853019b8d72e24ab243dcd1318f09846685bd1c036696a12fdf1",
+          "charging": "6bcdd47a0e6699a2490553d562f27b0465798b5637d71ab6efd03ca38535f748"
+        }
+      },
+      "page_sha256": "05d1efa3470204c1d254fe1c861524ed848a5aee1c042922e65179dd1187f299",
+      "dialog_sha256": "1216ca16f01c84dc57344d9eec6eb1dba7eb1adea134b67abb25324792032f39"
+    },
+    "reopen": {
+      "boot_model": {
+        "boot_area_bytes": 4194304,
+        "in_memory": true
+      },
+      "linux_boot_areas": [
+        4194304,
+        4194304
+      ],
+      "stock": {
+        "linux": "5.15.41-lab126",
+        "partitions": 10,
+        "init_started": true,
+        "dm0_mounted": true,
+        "loop_sectors": 23879631,
+        "user_store": "mounted",
+        "reservation_warning": true,
+        "waveform_warning": true,
+        "kernel_read_bytes": 10658807,
+        "stock_arm32_entry": true,
+        "p8_read_after_entry": true,
+        "p10_header_read": true,
+        "overlay_write_partitions": [
+          10
+        ],
+        "base_unchanged": true
+      },
+      "journal": {
+        "reads": 6,
+        "writes": 0,
+        "flushes": 0,
+        "resets": 2,
+        "available": false
+      },
+      "frames": 11,
+      "guest_resets": 1,
+      "watchdog_events": 0,
+      "checks": 2,
+      "reset_ns": 7513277000,
+      "last_check_ns": 6515279000,
+      "stock_observed_ns": 8201716000,
+      "armed_after_reset": false,
+      "io": {
+        "snapshot_setup_writes": 2,
+        "guest_block_reads": 0,
+        "guest_block_writes": 0,
+        "msdc_mmio": 0,
+        "hardware_ready": false,
+        "touch_transfers": 10,
+        "journal_header_reads": 1,
+        "journal_reads": 6,
+        "journal_writes": 0,
+        "journal_torn": false,
+        "journal_write_bytes": 0,
+        "pmic_reads": 18,
+        "pmic_samples": 3,
+        "pmic_tx": 1201676288,
+        "pmic_rx": 1201676352,
+        "pmic_rx_bytes": 24,
+        "pmic_writes": 0,
+        "input_history": [
+          0,
+          1,
+          0
+        ],
+        "charger_history": [
+          0,
+          1,
+          0
+        ],
+        "thermistor_history": [
+          0,
+          0,
+          0
+        ],
+        "cover_restores": 3,
+        "checks_while_charging": 2,
+        "standby_sha256": {
+          "unplugged": "487d5accba2c853019b8d72e24ab243dcd1318f09846685bd1c036696a12fdf1",
+          "charging": "6bcdd47a0e6699a2490553d562f27b0465798b5637d71ab6efd03ca38535f748"
+        }
+      },
+      "page_sha256": "5cf82c6461ab095872122d45ed52d23e2cf4a59a17cc6351339fd2ef9bef603d",
+      "dialog_sha256": "e44621b2b0d4a96aa25075dfd3ee8dc8c4979ac26ade86b819ed1508c6e9816c"
+    }
+  }
+}
