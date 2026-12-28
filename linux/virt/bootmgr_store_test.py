@@ -1,0 +1,774 @@
+"""Exercise the store-backed p1 boot-manager profile on QEMU virt."""
+import argparse
+from dataclasses import dataclass
+import gzip
+import hashlib
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+WORK = Path("target/gpl-virt")
+OUT = WORK / "bootmgr-store-test"
+CACHE = WORK / "bootmgr-assets"
+INIT = Path("linux/virt/bootmgr")
+BASE_CMDLINE = 'console=ttyAMA0 earlycon=pl011,0x09000000 rdinit=/init panic=1 loglevel=7 test.bootmgr.role=keep test.note="a  bootmgr.role=keep b"'
+INPUT_CMDLINE = "bootmgr.role=stock " + BASE_CMDLINE + " bootmgr.role=target bootmgr.role=old"
+STORE_RELEASE = "5.15.41-zero-store"
+STOCK_RELEASE = "5.15.41-zero-stock"
+KERNELS = {
+    "store": (WORK / "bootmgr-store-out",
+              "2a8cb41aced942076a5c5b011d9a4a6d0fa8c84c9d09fd711047f1bd3fec4c4f"),
+    "stock": (WORK / "bootmgr-stock-out",
+              "df153055e54b9a5dc1932e6a100f26189486d03d18dd83361fb296138302b766"),
+}
+ASSETS = {
+    "/bin/busybox": ("busybox/bin/busybox",
+                     "9b89dbebc390b4b9174a449df18b422892387bf35717a63cf1e0aef5b4e8dcfe"),
+    "/usr/sbin/kexec": ("kexec-apk/kexec/usr/sbin/kexec",
+                        "aeaf3d4a99831ff56f3af685095e6d293fd0f7e3f5264cef34ba9246aec57e71"),
+    "/lib/ld-musl-armhf.so.1": ("kexec-apk/musl/lib/ld-musl-armhf.so.1",
+                               "30ad527c462b535e1b83932f70f1b6f3b00d999f95683fc1c3a877d0ac8e779e"),
+    "/usr/lib/liblzma.so.5": ("kexec-apk/xz-libs-5.8.5-r0/usr/lib/liblzma.so.5.8.5",
+                              "baba3625e55da21be7f2d654de34b94f6ee35374790f804339ab2a7a412e3c0a"),
+    "/usr/lib/libz.so.1": ("kexec-apk/zlib-1.4-r0/usr/lib/libz.so.1.4",
+                           "da5dd062f7bb2334452e6da0fffccdd691a4a478a502c4bdadbb3c29bca0bca1"),
+    "/usr/lib/libzstd.so.1": ("kexec-apk/zstd-libs/usr/lib/libzstd.so.1.6.0",
+                              "064a6aacc93e846882fd46772b89e6e659c16dfe03d0a2928de53f7f1e69c019"),
+}
+STORE_OFFSET = 8192
+FS_BLOCKS = 8192
+PREFIX = bytes((i * 37 + 11) & 0xFF for i in range(STORE_OFFSET))
+STATE_MAGIC = "INKLAB-BOOTMGR-2"
+LIMIT = 3
+BAD_KERNEL = b"INKLAB-BAD-KERNEL " * 4096
+
+SHIM_SCRIPT = """#!/bin/busybox sh
+out() { echo "$@" > /dev/console; }
+mount_state=0
+loop_state=0
+if grep -q ' /mnt/store ' /proc/mounts 2>/dev/null; then mount_state=1; fi
+if [ -e /sys/block/loop0/loop/backing_file ]; then loop_state=1; fi
+out "KEXEC_SHIM_CHECK mount=$mount_state loop=$loop_state"
+for a in "$@"; do
+    out "KEXEC_SHIM_ARG $a"
+done
+dtb=$(sha256sum /tmp/dtb 2>/dev/null)
+out "KEXEC_SHIM_DTB ${dtb%% *}"
+src=$(sha256sum /sys/firmware/fdt 2>/dev/null)
+out "KEXEC_SHIM_DTB_SOURCE ${src%% *}"
+if [ -e /etc/fail-target-load ]; then
+    for a in "$@"; do
+        case "$a" in /tmp/target.kernel)
+            echo "simulated target load failure" >&2
+            exit 1;;
+        esac
+    done
+fi
+exec /usr/sbin/kexec "$@"
+"""
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def find_tools():
+    tools = {}
+    for name in ("mke2fs", "debugfs", "e2fsck"):
+        for directory in ("/opt/homebrew/opt/e2fsprogs/sbin",
+                          "/usr/local/opt/e2fsprogs/sbin"):
+            candidate = Path(directory) / name
+            if candidate.exists():
+                tools[name] = str(candidate)
+                break
+        else:
+            found = shutil.which(name)
+            if not found:
+                raise ValueError(f"missing e2fsprogs tool: {name}")
+            tools[name] = found
+    return tools
+
+
+def verify_inputs():
+    kernels = {}
+    for role, (directory, expected) in KERNELS.items():
+        path = directory / "arch/arm/boot/zImage"
+        data = path.read_bytes()
+        if digest(data) != expected:
+            raise ValueError(f"kernel checksum mismatch: {path}")
+        kernels[role] = data
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for dest, (source, expected) in ASSETS.items():
+        cached = CACHE / Path(dest).name
+        path = cached if cached.exists() else Path("/private/tmp/inklab-" + source)
+        data = path.read_bytes()
+        if digest(data) != expected:
+            raise ValueError(f"asset checksum mismatch: {path}")
+        if path != cached:
+            cached.write_bytes(data)
+    return kernels
+
+
+def base_entries():
+    entries = [f"dir /{d} 0755 0 0" for d in
+               "bin dev etc lib mnt proc sbin sys tmp usr usr/sbin usr/lib".split()]
+    entries += ["nod /dev/console 0600 0 0 c 5 1", "nod /dev/null 0666 0 0 c 1 3"]
+    return entries
+
+
+def cpio_gzip(manifest):
+    archive = subprocess.check_output([WORK / "bootmgr-out/usr/gen_init_cpio", "-t", "0", manifest])
+    return gzip.compress(archive, mtime=0)
+
+
+def manager_initrd(directory, conf_text, fail_target_load):
+    entries = base_entries()
+    entries.append(f"file /init {INIT / 'manager-store-init'} 0755 0 0")
+    for dest in ASSETS:
+        entries.append(f"file {dest} {CACHE / Path(dest).name} 0755 0 0")
+    conf = directory / "bootmgr.conf"
+    conf.write_text(conf_text)
+    entries.append(f"file /etc/bootmgr.conf {conf} 0644 0 0")
+    shim = directory / "kexec-shim"
+    shim.write_text(SHIM_SCRIPT)
+    entries.append(f"file /sbin/kexec {shim} 0755 0 0")
+    if fail_target_load:
+        marker = directory / "fail-target-load"
+        marker.write_bytes(b"")
+        entries.append(f"file /etc/fail-target-load {marker} 0644 0 0")
+    manifest = directory / "manager.list"
+    manifest.write_text("\n".join(entries) + "\n")
+    return cpio_gzip(manifest)
+
+
+def payload_initrd(directory, kind, conf_text, fixture, target_fail=False):
+    entries = base_entries()
+    entries.append(f"file /init {INIT / 'target-store-init'} 0755 0 0")
+    entries.append(f"file /bin/busybox {CACHE / 'busybox'} 0755 0 0")
+    conf = directory / f"{kind}.conf"
+    conf.write_text(conf_text)
+    entries.append(f"file /etc/bootmgr.conf {conf} 0644 0 0")
+    fix = directory / f"{kind}.fixture"
+    fix.write_text(fixture)
+    entries.append(f"file /etc/fixture {fix} 0644 0 0")
+    if target_fail:
+        marker = directory / f"{kind}.target-fail"
+        marker.write_bytes(b"")
+        entries.append(f"file /etc/target-fail {marker} 0644 0 0")
+    manifest = directory / f"{kind}.list"
+    manifest.write_text("\n".join(entries) + "\n")
+    return cpio_gzip(manifest)
+
+
+def store_conf(stock_bytes, stock_initrd):
+    return (
+        "STORE_DEV=/dev/vda\n"
+        f"STORE_OFFSET={STORE_OFFSET}\n"
+        "STORE_MOUNT=/mnt/store\n"
+        f"LIMIT={LIMIT}\n"
+        "STATE_FILE=inklab/bootmgr.state\n"
+        "REQUEST_FILE=inklab/request\n"
+        "TARGET_CONFIG=inklab/target.conf\n"
+        "STOCK_KERNEL=inklab/stock/zImage\n"
+        f"STOCK_KERNEL_SIZE={len(stock_bytes)}\n"
+        f"STOCK_KERNEL_SHA256={digest(stock_bytes)}\n"
+        "STOCK_INITRD=inklab/stock/initrd\n"
+        f"STOCK_INITRD_SIZE={len(stock_initrd)}\n"
+        f"STOCK_INITRD_SHA256={digest(stock_initrd)}\n"
+    )
+
+
+def target_conf(kernel_path, kernel_bytes, initrd_bytes, kernel_sha=None, initrd_sha=None):
+    return (
+        f"TARGET_KERNEL={kernel_path}\n"
+        f"TARGET_KERNEL_SIZE={len(kernel_bytes)}\n"
+        f"TARGET_KERNEL_SHA256={kernel_sha or digest(kernel_bytes)}\n"
+        "TARGET_INITRD=/inklab/astra/initrd\n"
+        f"TARGET_INITRD_SIZE={len(initrd_bytes)}\n"
+        f"TARGET_INITRD_SHA256={initrd_sha or digest(initrd_bytes)}\n"
+    )
+
+
+def state_bytes(mode, attempts):
+    return f"magic={STATE_MAGIC}\nmode={mode}\nattempts={attempts}\n".encode()
+
+
+INITIAL = {
+    "default_stock": (None, None),
+    "request_target_ok": (("normal", 2), b"target"),
+    "request_invalid": (None, b"target\n"),
+    "target_missing_config": (None, b"target"),
+    "target_bad_hash": (None, b"target"),
+    "target_bad_image": (None, b"target"),
+    "target_bad_initrd": (None, b"target"),
+    "target_symlink": (None, b"target"),
+    "target_bad_path": (None, b"target"),
+    "target_load_fail": (None, b"target"),
+    "target_hardlink": (None, b"target"),
+    "target_nul": (None, b"target"),
+    "target_duplicate": (None, b"target"),
+    "state_invalid": (("normal", 2), b"target"),
+    "request_immutable": (None, b"target"),
+    "state_write_fail": (None, b"target"),
+    "safe_transition": (("normal", 3), b"target"),
+    "safe_hold": (("safe", 3), b"target"),
+    "safe_persist_fail": (("normal", 3), b"target"),
+    "attempts_accumulate": (None, b"target"),
+    "stock_bad_image": (None, None),
+    "stock_missing": (None, None),
+    "store_bad": (None, None),
+}
+
+
+def shim_token(args):
+    return ("shim", "mount=0 loop=0", tuple(args), True)
+
+
+def load_shim(role):
+    if role == "stock":
+        kernel, initrd, cmdline = "/tmp/stock.kernel", "/tmp/stock.initrd", BASE_CMDLINE
+    else:
+        kernel = "/tmp/target.kernel"
+        initrd = "/tmp/target.initrd"
+        cmdline = BASE_CMDLINE + " bootmgr.role=target"
+    return shim_token(["-c", "-l", kernel, f"--initrd={initrd}",
+                       "--dtb=/tmp/dtb", f"--command-line={cmdline}"])
+
+
+def exec_shim():
+    return shim_token(["-c", "-e"])
+
+
+def header(state_source, mode, attempts, request):
+    return [
+        f"Linux version {STORE_RELEASE} ",
+        "BOOTMGR_STORE_MOUNT mode=ro ok",
+        f"BOOTMGR_REQUEST content={request}",
+        f"BOOTMGR_START kernel={STORE_RELEASE} state_source={state_source} "
+        f"mode={mode} attempts={attempts} limit={LIMIT}",
+    ]
+
+
+def stock_tail(reason):
+    return [
+        f"BOOTMGR_DECISION select=stock reason={reason}",
+        load_shim("stock"),
+        "BOOTMGR_KEXEC_LOAD role=stock ok",
+        "BOOTMGR_KEXEC_EXEC role=stock",
+        exec_shim(),
+        f"Linux version {STOCK_RELEASE} ",
+        "BOOTMGR_TARGET role=stock mark=ok",
+        "BOOTMGR_TARGET_DONE",
+        "reboot: Power down",
+    ]
+
+
+def target_ok_tail(attempts):
+    return [
+        "BOOTMGR_DECISION select=target reason=request_target",
+        load_shim("target"),
+        "BOOTMGR_KEXEC_LOAD role=target ok",
+        "BOOTMGR_KEXEC_EXEC role=target",
+        exec_shim(),
+        f"Linux version {STORE_RELEASE} ",
+        f"BOOTMGR_TARGET_STATE stage=before mode=normal attempts={attempts} limit={LIMIT}",
+        f"BOOTMGR_TARGET_STATE stage=after mode=normal attempts=0 limit={LIMIT}",
+        "BOOTMGR_TARGET_SAVED",
+        "BOOTMGR_TARGET role=target mark=ok",
+        "BOOTMGR_TARGET_DONE",
+        "reboot: Power down",
+    ]
+
+
+def target_fail_tail(attempts):
+    return [
+        "BOOTMGR_DECISION select=target reason=request_target",
+        load_shim("target"),
+        "BOOTMGR_KEXEC_LOAD role=target ok",
+        "BOOTMGR_KEXEC_EXEC role=target",
+        exec_shim(),
+        f"Linux version {STORE_RELEASE} ",
+        f"BOOTMGR_TARGET_STATE stage=before mode=normal attempts={attempts} limit={LIMIT}",
+        "BOOTMGR_TARGET role=target mark=fail",
+        "BOOTMGR_TARGET_FAILED",
+        "reboot: Power down",
+    ]
+
+
+def target_invalid_tail(part):
+    return [
+        f"BOOTMGR_TARGET_INVALID part={part}",
+        "BOOTMGR_REQUEST_CONSUME ok",
+        "BOOTMGR_FALLBACK select=stock reason=target_invalid",
+    ] + stock_tail("target_invalid")
+
+
+@dataclass(frozen=True)
+class BootCase:
+    expected_events: tuple
+    final_state: object
+    final_request: object
+    readonly: bool = False
+    readd_request: bool = False
+
+
+def build_boot_cases(name):
+    if name == "default_stock":
+        return [BootCase(tuple(header("default", "normal", 0, "none") +
+                               stock_tail("no_request")), None, None)]
+    if name == "request_target_ok":
+        events = (header("disk", "normal", 2, "target") +
+                  ["BOOTMGR_STATE_SAVE mode=normal attempts=3 limit=3",
+                   "BOOTMGR_REQUEST_CONSUME ok"] +
+                  target_ok_tail(3))
+        return [BootCase(tuple(events), ("normal", 0), None)]
+    if name == "request_invalid":
+        events = (header("default", "normal", 0, "invalid") +
+                  ["BOOTMGR_REQUEST_INVALID",
+                   "BOOTMGR_REQUEST_CONSUME ok",
+                   "BOOTMGR_FALLBACK select=stock reason=request_invalid"] +
+                  stock_tail("request_invalid"))
+        return [BootCase(tuple(events), None, None)]
+    if name == "state_invalid":
+        events = (header("invalid", "safe", 0, "target") +
+                  ["BOOTMGR_REQUEST_CONSUME ok"] + stock_tail("safe_mode"))
+        return [BootCase(tuple(events), state_bytes("normal", 2) + b"mode=safe\n", None)]
+    if name == "request_immutable":
+        events = (header("default", "normal", 0, "target") +
+                  ["BOOTMGR_STATE_SAVE mode=normal attempts=1 limit=3",
+                   "BOOTMGR_REQUEST_CONSUME failed",
+                   "BOOTMGR_FALLBACK select=stock reason=request_consume_failed"] +
+                  stock_tail("request_consume_failed"))
+        return [BootCase(tuple(events), ("normal", 1), b"target")]
+    if name in ("target_hardlink", "target_duplicate", "target_nul",
+                "target_missing_config", "target_bad_hash", "target_bad_image",
+                "target_bad_initrd", "target_symlink", "target_bad_path"):
+        part = {
+            "target_missing_config": "config",
+            "target_nul": "config",
+            "target_duplicate": "config",
+            "target_hardlink": "kernel",
+            "target_bad_hash": "kernel",
+            "target_bad_image": "kernel",
+            "target_bad_initrd": "initrd",
+            "target_symlink": "kernel",
+            "target_bad_path": "config",
+        }[name]
+        events = header("default", "normal", 0, "target") + target_invalid_tail(part)
+        return [BootCase(tuple(events), None, None)]
+    if name == "target_load_fail":
+        events = (header("default", "normal", 0, "target") +
+                  ["BOOTMGR_STATE_SAVE mode=normal attempts=1 limit=3",
+                   "BOOTMGR_REQUEST_CONSUME ok",
+                   "BOOTMGR_DECISION select=target reason=request_target",
+                   load_shim("target"),
+                   "BOOTMGR_KEXEC_LOAD role=target failed rc=1",
+                   "BOOTMGR_TARGET_LOAD_FAILED attempts=1",
+                   "BOOTMGR_FALLBACK select=stock reason=target_load_failed"] +
+                  stock_tail("target_load_failed"))
+        return [BootCase(tuple(events), ("normal", 1), None)]
+    if name == "state_write_fail":
+        events = (header("default", "normal", 0, "target") +
+                  ["BOOTMGR_STORE_OPEN_FAILED mode=rw",
+                   "BOOTMGR_STATE_FAILED reason=target_attempt",
+                   "BOOTMGR_FALLBACK select=stock reason=state_write_failed"] +
+                  stock_tail("state_write_failed"))
+        return [BootCase(tuple(events), None, b"target", readonly=True)]
+    if name == "safe_transition":
+        events = (header("disk", "normal", 3, "target") +
+                  ["BOOTMGR_STATE_SAVE mode=safe attempts=3 limit=3",
+                   "BOOTMGR_REQUEST_CONSUME ok",
+                   "BOOTMGR_SAFE_MODE attempts=3 limit=3"] +
+                  stock_tail("safe_mode"))
+        return [BootCase(tuple(events), ("safe", 3), None)]
+    if name == "safe_hold":
+        events = (header("disk", "safe", 3, "target") +
+                  ["BOOTMGR_REQUEST_CONSUME ok"] +
+                  stock_tail("safe_mode"))
+        return [BootCase(tuple(events), ("safe", 3), None)]
+    if name == "safe_persist_fail":
+        events = (header("disk", "normal", 3, "target") +
+                  ["BOOTMGR_STORE_OPEN_FAILED mode=rw",
+                   "BOOTMGR_STATE_FAILED reason=safe_mode",
+                   "BOOTMGR_REQUEST_CONSUME failed",
+                   "BOOTMGR_SAFE_MODE attempts=3 limit=3"] +
+                  stock_tail("safe_mode"))
+        return [BootCase(tuple(events), ("normal", 3), b"target", readonly=True)]
+    if name == "attempts_accumulate":
+        cases = []
+        for attempts in (1, 2, 3):
+            source = "default" if attempts == 1 else "disk"
+            events = (header(source, "normal", attempts - 1, "target") +
+                      [f"BOOTMGR_STATE_SAVE mode=normal attempts={attempts} limit={LIMIT}",
+                       "BOOTMGR_REQUEST_CONSUME ok"] +
+                      target_fail_tail(attempts))
+            cases.append(BootCase(tuple(events), ("normal", attempts), None,
+                                  readd_request=True))
+        events = (header("disk", "normal", 3, "target") +
+                  ["BOOTMGR_STATE_SAVE mode=safe attempts=3 limit=3",
+                   "BOOTMGR_REQUEST_CONSUME ok",
+                   "BOOTMGR_SAFE_MODE attempts=3 limit=3"] +
+                  stock_tail("safe_mode"))
+        cases.append(BootCase(tuple(events), ("safe", 3), None))
+        return cases
+    if name in ("stock_bad_image", "stock_missing"):
+        events = header("default", "normal", 0, "none") + [
+            "BOOTMGR_DECISION select=stock reason=no_request",
+            "BOOTMGR_STOCK_INVALID part=kernel",
+            "BOOTMGR_FATAL no_bootable_payload",
+            "reboot: Power down",
+        ]
+        return [BootCase(tuple(events), None, None)]
+    if name == "store_bad":
+        events = [
+            f"Linux version {STORE_RELEASE} ",
+            "BOOTMGR_STORE_FAILED stage=open",
+            "BOOTMGR_FATAL no_bootable_payload",
+            "reboot: Power down",
+        ]
+        return [BootCase(tuple(events), None, None)]
+    raise ValueError(f"unknown scenario: {name}")
+
+
+SCENARIOS = {name: build_boot_cases(name) for name in INITIAL}
+
+
+def prepare(name, directory, kernels, tools):
+    root = directory / "root"
+    stock_dir = root / "inklab/stock"
+    astra_dir = root / "inklab/astra"
+    stock_dir.mkdir(parents=True)
+    astra_dir.mkdir(parents=True)
+    stock_bytes = kernels["stock"]
+    stock_present = True
+    target_kernel_file = kernels["store"]
+    target_kernel_conf_bytes = kernels["store"]
+    target_kernel_path = "/inklab/astra/zImage"
+    target_kernel_sha = None
+    target_initrd_file = None
+    target_initrd_conf_bytes = None
+    target_initrd_sha = None
+    target_initrd_fail = False
+    target_conf_present = True
+    target_kernel_symlink = False
+    target_initrd_present = True
+    manager_fail_target = name == "target_load_fail"
+
+    if name == "stock_bad_image":
+        stock_bytes = BAD_KERNEL
+    elif name == "stock_missing":
+        stock_present = False
+    elif name == "target_missing_config":
+        target_conf_present = False
+    elif name == "target_bad_hash":
+        target_kernel_sha = digest(b"wrong-target-kernel")
+    elif name == "target_bad_image":
+        target_kernel_file = BAD_KERNEL
+        target_kernel_conf_bytes = BAD_KERNEL
+    elif name == "target_bad_initrd":
+        pass
+    elif name == "target_symlink":
+        target_kernel_symlink = True
+        target_kernel_conf_bytes = kernels["stock"]
+    elif name == "target_bad_path":
+        target_kernel_path = "/inklab/../etc/passwd"
+        target_kernel_conf_bytes = kernels["store"]
+    elif name == "attempts_accumulate":
+        target_initrd_fail = True
+
+    # The stock initrd is built first because its digest is pinned in the
+    # manager's trusted configuration.
+    stock_conf = store_conf(stock_bytes, b"placeholder")
+    stock_initrd = payload_initrd(directory, "stock", stock_conf, "stock")
+    conf_text = store_conf(stock_bytes, stock_initrd)
+    target_initrd = payload_initrd(directory, "target", conf_text,
+                                   "target-fail" if target_initrd_fail else "target",
+                                   target_fail=target_initrd_fail)
+    if target_initrd_file is None:
+        target_initrd_file = target_initrd
+    if target_initrd_conf_bytes is None:
+        target_initrd_conf_bytes = target_initrd
+    if name == "target_bad_initrd":
+        target_initrd_file = target_initrd[:-1] + bytes([target_initrd[-1] ^ 1])
+
+    if stock_present:
+        (stock_dir / "zImage").write_bytes(stock_bytes)
+    (stock_dir / "initrd").write_bytes(stock_initrd)
+    if target_kernel_symlink:
+        os.symlink("/inklab/stock/zImage", astra_dir / "zImage")
+    else:
+        (astra_dir / "zImage").write_bytes(target_kernel_file)
+    if target_initrd_present:
+        (astra_dir / "initrd").write_bytes(target_initrd_file)
+    if target_conf_present:
+        (root / "inklab/target.conf").write_text(
+            target_conf(target_kernel_path, target_kernel_conf_bytes,
+                        target_initrd_conf_bytes,
+                        kernel_sha=target_kernel_sha, initrd_sha=target_initrd_sha))
+
+    config = root / "inklab/target.conf"
+    if name == "target_hardlink":
+        os.link(astra_dir / "zImage", astra_dir / "alias")
+    elif name == "target_duplicate":
+        config.write_bytes(config.read_bytes() + b"TARGET_KERNEL=/inklab/astra/zImage\n")
+    elif name == "target_nul":
+        config.write_bytes(config.read_bytes().replace(b"zImage", b"z\0Image"))
+
+    initial_state, initial_request = INITIAL[name]
+    if initial_state is not None:
+        (root / "inklab/bootmgr.state").write_bytes(state_bytes(*initial_state))
+    if name == "state_invalid":
+        (root / "inklab/bootmgr.state").write_bytes(SCENARIOS[name][0].final_state)
+    if initial_request is not None:
+        (root / "inklab/request").write_bytes(initial_request)
+
+    disk = directory / "disk.raw"
+    if name == "store_bad":
+        disk.write_bytes(PREFIX + bytes(1 << 20))
+    else:
+        fs_img = directory / "base.fs"
+        command = [
+            tools["mke2fs"], "-q", "-F", "-t", "ext4", "-b", "4096",
+            "-I", "256", "-i", "32768",
+            "-U", "11111111-2222-3333-4444-555555555555",
+            "-O", "^orphan_file,^metadata_csum_seed,^casefold",
+            "-E", "root_owner=0:0", "-d", "root", "base.fs", str(FS_BLOCKS),
+        ]
+        result = subprocess.run(command, cwd=directory, capture_output=True)
+        if result.returncode != 0:
+            raise ValueError(f"mke2fs failed: {result.stderr.decode(errors='replace')}")
+        if name == "request_immutable":
+            debugfs(tools, fs_img, "set_inode_field /inklab/request flags 0x80010", write=True)
+        fs_bytes = fs_img.read_bytes()
+        if len(fs_bytes) != FS_BLOCKS * 4096:
+            raise ValueError(f"unexpected fs image size: {len(fs_bytes)}")
+        disk.write_bytes(PREFIX + fs_bytes)
+
+    ramdisk = directory / "manager.cpio.gz"
+    ramdisk.write_bytes(manager_initrd(directory, conf_text, manager_fail_target))
+    return disk, ramdisk, SCENARIOS[name], name != "store_bad"
+
+
+def run(kernel, ramdisk, disk, log, readonly=False):
+    command = [
+        "qemu-system-arm", "-machine", "virt,highmem=off", "-cpu", "cortex-a15",
+        "-accel", "tcg", "-smp", "1", "-m", "1024M", "-display", "none",
+        "-monitor", "none", "-nic", "none", "-no-reboot", "-serial", "stdio",
+        "-drive", f"file={disk},format=raw,if=none,id=vd0,readonly={'on' if readonly else 'off'}",
+        "-device", "virtio-blk-device,drive=vd0", "-kernel", str(kernel),
+        "-initrd", str(ramdisk), "-append", INPUT_CMDLINE,
+    ]
+    deadline = time.monotonic() + 45
+    serial = bytearray()
+    with log.open("wb") as output, subprocess.Popen(
+        command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    ) as proc:
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([proc.stdout], [], [], remaining)[0]:
+                    raise TimeoutError("QEMU timed out")
+                chunk = os.read(proc.stdout.fileno(), 65536)
+                if not chunk:
+                    break
+                output.write(chunk)
+                serial.extend(chunk)
+            if proc.wait(timeout=max(0, deadline - time.monotonic())):
+                raise ValueError(f"QEMU exited with {proc.returncode}")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+    return serial.decode(errors="replace")
+
+
+def parse_events(serial):
+    events = []
+    shim_lines = []
+    hex_digest = re.compile(r"^[0-9a-f]{64}$")
+
+    def flush_shim():
+        nonlocal shim_lines
+        if not shim_lines:
+            return
+        if shim_lines[0] != "KEXEC_SHIM_CHECK mount=0 loop=0":
+            raise ValueError(f"bad shim check line: {shim_lines[0]!r}")
+        args = []
+        dtb = source = None
+        for line in shim_lines[1:]:
+            if line.startswith("KEXEC_SHIM_ARG "):
+                args.append(line[len("KEXEC_SHIM_ARG "):])
+            elif dtb is None and line.startswith("KEXEC_SHIM_DTB "):
+                dtb = line[len("KEXEC_SHIM_DTB "):]
+            elif source is None and line.startswith("KEXEC_SHIM_DTB_SOURCE "):
+                source = line[len("KEXEC_SHIM_DTB_SOURCE "):]
+            else:
+                raise ValueError(f"unexpected shim line: {line!r}")
+        if not dtb or not hex_digest.match(dtb) or dtb != source:
+            raise ValueError(f"shim DTB hashes missing or differ: {dtb!r} vs {source!r}")
+        events.append(("shim", "mount=0 loop=0", tuple(args), True))
+        shim_lines = []
+
+    for raw in serial.splitlines():
+        line = raw.strip("\r")
+        if line.startswith("KEXEC_SHIM_"):
+            shim_lines.append(line)
+            continue
+        if line.startswith("BOOTMGR_KEXEC_OUT "):
+            continue
+        if line.startswith("BOOTMGR_"):
+            flush_shim()
+            events.append(line)
+        elif "Linux version " in line:
+            flush_shim()
+            events.append("Linux version " + line.split("Linux version ")[1].split()[0] + " ")
+        elif "reboot: Power down" in line:
+            flush_shim()
+            events.append("reboot: Power down")
+    flush_shim()
+    return events
+
+
+def debugfs(tools, fs_img, command, *, write=False):
+    args = [tools["debugfs"]] + (["-w"] if write else [])
+    result = subprocess.run(args + ["-R", command, fs_img.name],
+                            cwd=fs_img.parent, capture_output=True)
+    errors = [line for line in result.stderr.decode(errors="replace").splitlines()
+              if line and not line.startswith("debugfs ")]
+    if not result.returncode and not write and len(errors) == 1 and (
+            "File not found by ext2_lookup" in errors[0]):
+        return None
+    if result.returncode or errors:
+        raise ValueError(f"debugfs {command} failed: {errors!r}")
+    return result.stdout
+
+
+def debugfs_cat(tools, fs_img, path):
+    return debugfs(tools, fs_img, f"cat {path}")
+
+
+def run_e2fsck(tools, fs_img):
+    result = subprocess.run([tools["e2fsck"], "-fn", str(fs_img)], capture_output=True)
+    if result.returncode != 0:
+        raise ValueError(
+            f"e2fsck failed rc={result.returncode}: "
+            f"{result.stdout.decode(errors='replace')} {result.stderr.decode(errors='replace')}")
+
+
+def verify(serial, boot, disk, directory, has_fs, tools):
+    for fault in ("Kernel panic", "Oops:", "Internal error:", "BUG:", "Call trace:", "Call Trace:",
+                  "WARNING: CPU:", "Unable to handle kernel", "EXT4-fs error", "Backtrace:"):
+        if fault in serial:
+            raise ValueError(f"kernel fault: {fault}")
+    events = parse_events(serial)
+    wanted = list(boot.expected_events)
+    for i in range(max(len(wanted), len(events))):
+        if wanted[i:i+1] != events[i:i+1]:
+            raise ValueError(f"event mismatch at {i}: expected {wanted[i:i+1]!r}, got {events[i:i+1]!r}")
+    data = disk.read_bytes()
+    if data[:STORE_OFFSET] != PREFIX:
+        raise ValueError("store prefix changed")
+    if not has_fs:
+        if data != PREFIX + bytes(1 << 20):
+            raise ValueError("invalid store modified")
+        return
+    if len(data) != STORE_OFFSET + FS_BLOCKS * 4096:
+        raise ValueError("store size changed")
+    fs_img = directory / "check.fs"
+    fs_img.write_bytes(data[STORE_OFFSET:])
+    run_e2fsck(tools, fs_img)
+    state = debugfs_cat(tools, fs_img, "/inklab/bootmgr.state")
+    if boot.final_state is None or isinstance(boot.final_state, bytes):
+        expected_state = boot.final_state
+    else:
+        expected_state = state_bytes(*boot.final_state)
+    if state != expected_state:
+        raise ValueError(f"state mismatch: expected {expected_state!r}, got {state!r}")
+    request = debugfs_cat(tools, fs_img, "/inklab/request")
+    if request != boot.final_request:
+        raise ValueError(f"request mismatch: expected {boot.final_request!r}, got {request!r}")
+    tmp = debugfs_cat(tools, fs_img, "/inklab/bootmgr.state.tmp")
+    if tmp is not None:
+        raise ValueError(f"stray state tmp file: {tmp!r}")
+
+
+def debugfs_write_file(disk, path, content, directory, tools):
+    data = disk.read_bytes()
+    if data[:STORE_OFFSET] != PREFIX:
+        raise ValueError("store prefix changed before host edit")
+    directory = directory.resolve()
+    fs_img = directory / "edit.fs"
+    fs_img.write_bytes(data[STORE_OFFSET:])
+    local = directory / "edit.local"
+    local.write_bytes(content)
+    if debugfs_cat(tools, fs_img, path) is not None:
+        raise ValueError("previous request was not consumed")
+    debugfs(tools, fs_img, f"write {local.name} {path}", write=True)
+    if debugfs_cat(tools, fs_img, path) != content:
+        raise ValueError("debugfs write did not round-trip")
+    run_e2fsck(tools, fs_img)
+    disk.write_bytes(PREFIX + fs_img.read_bytes())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", choices=SCENARIOS)
+    parser.add_argument("--keep", action="store_true", help="retain raw disks after successful tests")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    tools = find_tools()
+    kernels = verify_inputs()
+    manager_kernel = KERNELS["store"][0] / "arch/arm/boot/zImage"
+    OUT.mkdir(parents=True, exist_ok=True)
+    out = OUT / Path(tempfile.mkdtemp(dir=str(OUT), prefix="run-")).name
+    print(f"Artifacts: {out}", flush=True)
+    names = [args.scenario] if args.scenario else list(SCENARIOS)
+    passed = 0
+    artifacts = []
+    for name in names:
+        directory = out / name
+        directory.mkdir(exist_ok=True)
+        disk, ramdisk, boots, has_fs = prepare(name, directory, kernels, tools)
+        artifacts.extend([directory / "bootmgr.conf", ramdisk])
+        for number, boot in enumerate(boots, 1):
+            label = name if len(boots) == 1 else f"{name}-{number}"
+            log = out / label / "serial.log"
+            log.parent.mkdir(exist_ok=True)
+            try:
+                serial = run(manager_kernel, ramdisk, disk, log, readonly=boot.readonly)
+                verify(serial, boot, disk, directory, has_fs, tools)
+                if boot.readd_request:
+                    debugfs_write_file(disk, "/inklab/request", b"target", directory, tools)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                print(f"FAIL {label}: {error} (see {log})", file=sys.stderr)
+                break
+            finally:
+                if log.exists():
+                    artifacts.append(log)
+            print(f"PASS {label}", flush=True)
+        else:
+            passed += 1
+            if not args.keep:
+                disk.unlink()
+                continue
+        artifacts.append(disk)
+    with (out / "SHA256SUMS").open("w") as sums:
+        for path in artifacts:
+            if path.exists():
+                sums.write(f"{digest(path.read_bytes())}  {path.relative_to(out)}\n")
+    print(f"{passed}/{len(names)} scenarios passed")
+    return int(passed != len(names))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"bootmgr store setup failed: {error}")

@@ -1,0 +1,596 @@
+#!/bin/busybox sh
+# InkLab p1 boot-manager production profile (QEMU virt test fixture).
+# Boots stock by default and can kexec an experimental payload requested by a
+# file on the user-store partition. All policy is in /etc/bootmgr.conf.
+set -u
+export PATH=/bin:/sbin
+
+/bin/busybox --install -s /bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+mount -t tmpfs -o size=100m tmpfs /tmp || exit 1
+
+STATE_MAGIC=INKLAB-BOOTMGR-2
+ZIMAGE_MAGIC_SHA256=9fc5bf3c8a6d33c54db99edfdcc9eef6e8d0b43e7bc6ca5058d481a48972db37
+LOOP_DEV=/dev/loop0
+STORE_ERR=/tmp/store.err
+attached=0
+mounted=0
+
+valid_small() {
+    case "$1" in
+        0|[1-9]|[1-9][0-9]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+valid_uint() {
+    case "$1" in
+        0|[1-9]*) ;;
+        *) return 1 ;;
+    esac
+    case "$1" in *[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 12 ] || return 1
+    return 0
+}
+
+valid_size() {
+    case "$1" in ''|0*|*[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 8 ] || return 1
+    [ "$1" -ge 1 ] && [ "$1" -le 25165824 ] || return 1
+    return 0
+}
+
+valid_sha() {
+    [ "${#1}" -eq 64 ] || return 1
+    case "$1" in *[!0-9a-f]*) return 1 ;; esac
+    return 0
+}
+
+# Paths inside the store, relative to its mount point.
+valid_rel_path() {
+    case "$1" in ''|/*|*/|*//*|*[!A-Za-z0-9._/-]*) return 1 ;; esac
+    case "/$1/" in */../*|*/./*) return 1 ;; esac
+    return 0
+}
+
+# Untrusted target paths, absolute inside the store.
+valid_store_path() {
+    case "$1" in /inklab/*) ;; *) return 1 ;; esac
+    case "$1" in */|*//*|*[!A-Za-z0-9._/-]*) return 1 ;; esac
+    case "/$1/" in */../*|*/./*) return 1 ;; esac
+    return 0
+}
+
+# Reject aliases in every directory component, including before rw updates.
+safe_parent() {
+    local dir="${1%/*}"
+    while [ -n "$dir" ]; do
+        [ ! -L "$dir" ] && [ -d "$dir" ] || return 1
+        dir=${dir%/*}
+    done
+}
+
+regular() {
+    safe_parent "$1" && [ ! -L "$1" ] && [ -f "$1" ] &&
+        [ "$(stat -c %h "$1")" = 1 ]
+}
+
+# ash read silently drops NUL bytes and can discard a trailing IFS separator.
+valid_records() {
+    local size
+    regular "$1" || return 1
+    size=$(stat -c %s "$1") || return 1
+    [ "$size" -le 16384 ] || return 1
+    tr -d '\000' < "$1" > /tmp/records || return 1
+    [ "$(stat -c %s /tmp/records)" = "$size" ] || return 1
+    awk -F= 'NF != 2 || !$1 || !length($2) || seen[$1]++ {exit 1}' /tmp/records
+}
+
+fatal() {
+    store_close || echo "BOOTMGR_STORE_CLOSE_FAILED"
+    echo "BOOTMGR_FATAL no_bootable_payload"
+    sync
+    poweroff -f
+    sleep 2
+    exit 1
+}
+
+load_config() {
+    local k v
+    STORE_DEV=""; STORE_OFFSET=""; STORE_MOUNT=""; LIMIT=""
+    STATE_FILE=""; REQUEST_FILE=""; TARGET_CONFIG=""
+    STOCK_KERNEL=""; STOCK_KERNEL_SIZE=""; STOCK_KERNEL_SHA256=""
+    STOCK_INITRD=""; STOCK_INITRD_SIZE=""; STOCK_INITRD_SHA256=""
+    valid_records /etc/bootmgr.conf || return 1
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        case "$k" in
+            STORE_DEV) [ -z "$STORE_DEV" ] || return 1; STORE_DEV="$v" ;;
+            STORE_OFFSET) [ -z "$STORE_OFFSET" ] || return 1; STORE_OFFSET="$v" ;;
+            STORE_MOUNT) [ -z "$STORE_MOUNT" ] || return 1; STORE_MOUNT="$v" ;;
+            LIMIT) [ -z "$LIMIT" ] || return 1; LIMIT="$v" ;;
+            STATE_FILE) [ -z "$STATE_FILE" ] || return 1; STATE_FILE="$v" ;;
+            REQUEST_FILE) [ -z "$REQUEST_FILE" ] || return 1; REQUEST_FILE="$v" ;;
+            TARGET_CONFIG) [ -z "$TARGET_CONFIG" ] || return 1; TARGET_CONFIG="$v" ;;
+            STOCK_KERNEL) [ -z "$STOCK_KERNEL" ] || return 1; STOCK_KERNEL="$v" ;;
+            STOCK_KERNEL_SIZE) [ -z "$STOCK_KERNEL_SIZE" ] || return 1; STOCK_KERNEL_SIZE="$v" ;;
+            STOCK_KERNEL_SHA256) [ -z "$STOCK_KERNEL_SHA256" ] || return 1; STOCK_KERNEL_SHA256="$v" ;;
+            STOCK_INITRD) [ -z "$STOCK_INITRD" ] || return 1; STOCK_INITRD="$v" ;;
+            STOCK_INITRD_SIZE) [ -z "$STOCK_INITRD_SIZE" ] || return 1; STOCK_INITRD_SIZE="$v" ;;
+            STOCK_INITRD_SHA256) [ -z "$STOCK_INITRD_SHA256" ] || return 1; STOCK_INITRD_SHA256="$v" ;;
+            *) return 1 ;;
+        esac
+    done < /tmp/records
+    case "$STORE_DEV" in /dev/*) ;; *) return 1 ;; esac
+    valid_rel_path "${STORE_DEV#/}" && valid_uint "$STORE_OFFSET" || return 1
+    case "$STORE_MOUNT" in /?*) ;; *) return 1 ;; esac
+    valid_rel_path "${STORE_MOUNT#/}" || return 1
+    valid_small "$LIMIT" && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 9 ] || return 1
+    valid_rel_path "$STATE_FILE" || return 1
+    valid_rel_path "$REQUEST_FILE" || return 1
+    valid_rel_path "$TARGET_CONFIG" || return 1
+    valid_rel_path "$STOCK_KERNEL" || return 1
+    valid_rel_path "$STOCK_INITRD" || return 1
+    local paths=" " path
+    for path in "$STATE_FILE" "$STATE_FILE.tmp" "$REQUEST_FILE" "$TARGET_CONFIG" "$STOCK_KERNEL" "$STOCK_INITRD"; do
+        case "$paths" in *" $path "*) return 1 ;; esac
+        paths="$paths$path "
+    done
+    valid_size "$STOCK_KERNEL_SIZE" && valid_sha "$STOCK_KERNEL_SHA256" || return 1
+    valid_size "$STOCK_INITRD_SIZE" && valid_sha "$STOCK_INITRD_SHA256" || return 1
+    return 0
+}
+
+store_close() {
+    if [ "$mounted" = 1 ]; then
+        sync
+        umount "$STORE_MOUNT" 2>>"$STORE_ERR" || return 1
+        mounted=0
+    fi
+    if [ "$attached" = 1 ]; then
+        losetup -d "$LOOP_DEV" 2>>"$STORE_ERR" || return 1
+        [ ! -e /sys/block/loop0/loop/backing_file ] || return 1
+        attached=0
+    fi
+    return 0
+}
+
+store_open() {
+    local opts=rw
+    if [ "$1" = ro ]; then
+        opts=ro,noload
+        set -- -r
+    else
+        set --
+    fi
+    mkdir -p "$STORE_MOUNT" || return 1
+    losetup "$@" -o "$STORE_OFFSET" "$LOOP_DEV" "$STORE_DEV" 2>"$STORE_ERR" || return 1
+    attached=1
+    if mount -t ext4 -o "$opts" "$LOOP_DEV" "$STORE_MOUNT" 2>>"$STORE_ERR"; then
+        mounted=1
+        # mount may retry a read-only backing device as ro.
+        if [ "$opts" != rw ] || awk -v dir="$STORE_MOUNT" '
+            $2 == dir && $4 ~ /^rw(,|$)/ {found=1}
+            END {exit !found}' /proc/mounts; then
+            return 0
+        fi
+    fi
+    store_close || fatal
+    return 1
+}
+
+store_open_rw() {
+    store_open rw && return 0
+    echo "BOOTMGR_STORE_OPEN_FAILED mode=rw"
+    return 1
+}
+
+read_state() {
+    local magic="" s_mode="" s_attempts="" bad=0 k v
+    local file="$STORE_MOUNT/$STATE_FILE"
+    mode=normal; attempts=0; state_source=default
+    safe_parent "$file" || return 1
+    if [ ! -L "$file" ] && [ ! -e "$file" ]; then return 0; fi
+    valid_records "$file" || return 1
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        case "$k" in
+            magic)
+                [ -z "$magic" ] || bad=1
+                magic="$v"
+                ;;
+            mode)
+                [ -z "$s_mode" ] || bad=1
+                case "$v" in normal|safe) s_mode="$v" ;; *) bad=1 ;; esac
+                ;;
+            attempts)
+                [ -z "$s_attempts" ] || bad=1
+                valid_small "$v" && [ "$v" -le 99 ] || bad=1
+                s_attempts="$v"
+                ;;
+            *) bad=1 ;;
+        esac
+    done < /tmp/records
+    if [ "$bad" -eq 0 ] && [ "$magic" = "$STATE_MAGIC" ] &&
+       [ -n "$s_mode" ] && [ -n "$s_attempts" ]; then
+        mode=$s_mode
+        attempts=$s_attempts
+        state_source=disk
+    else
+        return 1
+    fi
+    return 0
+}
+
+read_request() {
+    local size val
+    local file="$STORE_MOUNT/$REQUEST_FILE"
+    request=none
+    if ! safe_parent "$file" || [ -L "$file" ]; then
+        request=invalid
+    elif regular "$file"; then
+        size=$(stat -c %s "$file" 2>/dev/null) || size=0
+        if [ "$size" -eq 6 ]; then
+            val=$(cat "$file" 2>/dev/null)
+            if [ "$val" = target ]; then request=target; else request=invalid; fi
+        else
+            request=invalid
+        fi
+    elif [ -e "$file" ]; then
+        request=invalid
+    fi
+    return 0
+}
+
+state_line() {
+    echo "mode=$mode attempts=$attempts limit=$limit"
+}
+
+write_state() {
+    local file="$STORE_MOUNT/$STATE_FILE"
+    local tmp="$file.tmp"
+    local text path
+    text="magic=$STATE_MAGIC
+mode=$mode
+attempts=$attempts
+"
+    safe_parent "$file" || return 1
+    for path in "$file" "$tmp"; do
+        [ ! -L "$path" ] || return 1
+        if [ -e "$path" ]; then regular "$path" || return 1; fi
+    done
+    rm -f "$tmp" || return 1
+    if printf '%s' "$text" > "$tmp" && sync &&
+       printf '%s' "$text" | cmp -s - "$tmp" &&
+       mv -f "$tmp" "$file" && sync; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+consume_request() {
+    local file="$STORE_MOUNT/$REQUEST_FILE"
+    if safe_parent "$file" && rm -f "$file" && sync &&
+       [ ! -e "$file" ] && [ ! -L "$file" ]; then
+        echo "BOOTMGR_REQUEST_CONSUME ok"
+        return 0
+    fi
+    echo "BOOTMGR_REQUEST_CONSUME failed"
+    return 1
+}
+
+# Opening rw can replay a journal skipped by ro,noload. Never overwrite a
+# newer safe state or honor a request that vanished during recovery.
+record_attempt() {
+    read_state && [ "$mode" = normal ] && [ "$attempts" = "$previous_attempts" ] || return 1
+    read_request
+    [ "$request" = target ] || return 1
+    attempts=$((attempts + 1))
+    write_state
+}
+
+file_sha256() {
+    local sum
+    sum=$(sha256sum "$1" 2>/dev/null) || return 1
+    printf '%s' "${sum%% *}"
+}
+
+valid_zimage() {
+    local f="$1" size magic
+    size=$(wc -c < "$f") || return 1
+    [ "$size" -ge 64 ] || return 1
+    magic=$(dd if="$f" bs=1 skip=36 count=4 2>/dev/null | sha256sum 2>/dev/null)
+    set -- $magic
+    [ "${1:-}" = "$ZIMAGE_MAGIC_SHA256" ]
+}
+
+copy_from_store() {
+    local rel="$1" want_size="$2" want_sha="$3" dest="$4"
+    local src="$STORE_MOUNT$rel" actual_size
+    regular "$src" || return 1
+    actual_size=$(stat -c %s "$src") || return 1
+    [ "$actual_size" -eq "$want_size" ] || return 1
+    rm -f "$dest"
+    cat "$src" > "$dest" 2>/dev/null || return 1
+    actual_size=$(wc -c < "$dest" 2>/dev/null) || return 1
+    [ "$actual_size" -eq "$want_size" ] || return 1
+    [ "$(file_sha256 "$dest")" = "$want_sha" ]
+}
+
+prepare_stock() {
+    stock_kernel_state=invalid
+    stock_initrd_state=invalid
+    if copy_from_store "/$STOCK_KERNEL" "$STOCK_KERNEL_SIZE" "$STOCK_KERNEL_SHA256" /tmp/stock.kernel &&
+       valid_zimage /tmp/stock.kernel; then
+        stock_kernel_state=ok
+    fi
+    if copy_from_store "/$STOCK_INITRD" "$STOCK_INITRD_SIZE" "$STOCK_INITRD_SHA256" /tmp/stock.initrd; then
+        stock_initrd_state=ok
+    fi
+}
+
+parse_target_config() {
+    local file="$STORE_MOUNT/$TARGET_CONFIG" k v
+    valid_records "$file" || return 1
+    t_kernel=""; t_kernel_size=""; t_kernel_sha=""
+    t_initrd=""; t_initrd_size=""; t_initrd_sha=""
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        case "$k" in
+            TARGET_KERNEL)
+                [ -z "$t_kernel" ] || return 1
+                valid_store_path "$v" || return 1
+                t_kernel="$v"
+                ;;
+            TARGET_KERNEL_SIZE)
+                [ -z "$t_kernel_size" ] || return 1
+                valid_size "$v" || return 1
+                t_kernel_size="$v"
+                ;;
+            TARGET_KERNEL_SHA256)
+                [ -z "$t_kernel_sha" ] || return 1
+                valid_sha "$v" || return 1
+                t_kernel_sha="$v"
+                ;;
+            TARGET_INITRD)
+                [ -z "$t_initrd" ] || return 1
+                valid_store_path "$v" || return 1
+                t_initrd="$v"
+                ;;
+            TARGET_INITRD_SIZE)
+                [ -z "$t_initrd_size" ] || return 1
+                valid_size "$v" || return 1
+                t_initrd_size="$v"
+                ;;
+            TARGET_INITRD_SHA256)
+                [ -z "$t_initrd_sha" ] || return 1
+                valid_sha "$v" || return 1
+                t_initrd_sha="$v"
+                ;;
+            *) return 1 ;;
+        esac
+    done < /tmp/records
+    [ -n "$t_kernel" ] && [ -n "$t_kernel_size" ] && [ -n "$t_kernel_sha" ] &&
+    [ -n "$t_initrd" ] && [ -n "$t_initrd_size" ] && [ -n "$t_initrd_sha" ] || return 1
+    return 0
+}
+
+prepare_target() {
+    target_error=""
+    if ! parse_target_config; then
+        target_error=config
+        return 0
+    fi
+    if ! copy_from_store "$t_kernel" "$t_kernel_size" "$t_kernel_sha" /tmp/target.kernel ||
+       ! valid_zimage /tmp/target.kernel; then
+        target_error=kernel
+        return 0
+    fi
+    if ! copy_from_store "$t_initrd" "$t_initrd_size" "$t_initrd_sha" /tmp/target.initrd; then
+        target_error=initrd
+        return 0
+    fi
+    return 0
+}
+
+kexec_load() {
+    local role="$1" k="$2" i="$3" cl rc
+    if [ "$role" = target ]; then
+        cl="${cmdline_base:+$cmdline_base }bootmgr.role=target"
+    else
+        cl="$cmdline_base"
+    fi
+    kexec -c -l "$k" --initrd="$i" --dtb=/tmp/dtb --command-line="$cl" \
+        > "/tmp/kexec.$role.log" 2>&1
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "BOOTMGR_KEXEC_LOAD role=$role failed rc=$rc"
+        if [ -s "/tmp/kexec.$role.log" ]; then
+            sed "s/^/BOOTMGR_KEXEC_OUT role=$role /" "/tmp/kexec.$role.log"
+        fi
+        return 1
+    fi
+    echo "BOOTMGR_KEXEC_LOAD role=$role ok"
+    return 0
+}
+
+kexec_exec() {
+    local role="$1" rc
+    echo "BOOTMGR_KEXEC_EXEC role=$role"
+    kexec -c -e
+    rc=$?
+    echo "BOOTMGR_KEXEC_EXEC role=$role failed rc=$rc"
+    return 1
+}
+
+boot_stock() {
+    local reason="$1"
+    echo "BOOTMGR_DECISION select=stock reason=$reason"
+    if [ "$stock_kernel_state" != ok ]; then
+        echo "BOOTMGR_STOCK_INVALID part=kernel"
+        fatal
+    fi
+    if [ "$stock_initrd_state" != ok ]; then
+        echo "BOOTMGR_STOCK_INVALID part=initrd"
+        fatal
+    fi
+    if ! kexec_load stock /tmp/stock.kernel /tmp/stock.initrd; then
+        fatal
+    fi
+    kexec_exec stock || fatal
+}
+
+boot_target() {
+    if ! kexec_load target /tmp/target.kernel /tmp/target.initrd; then
+        echo "BOOTMGR_TARGET_LOAD_FAILED attempts=$attempts"
+        echo "BOOTMGR_FALLBACK select=stock reason=target_load_failed"
+        boot_stock target_load_failed
+        return 0
+    fi
+    if ! kexec_exec target; then
+        echo "BOOTMGR_FALLBACK select=stock reason=target_exec_failed"
+        boot_stock target_exec_failed
+    fi
+    return 0
+}
+
+if ! load_config; then
+    fatal
+fi
+limit="$LIMIT"
+if ! cp /sys/firmware/fdt /tmp/dtb || [ ! -s /tmp/dtb ]; then
+    echo "BOOTMGR_FATAL no_fdt"
+    fatal
+fi
+
+# Split on whitespace outside double quotes. Keep quoted values intact.
+cmdline_base=$(awk '
+    function emit(plain) {
+        plain=word
+        gsub(/"/, "", plain)
+        if (length(word) && plain !~ /^bootmgr\.role(=|$)/)
+            out=out (length(out) ? " " : "") word
+        word=""
+    }
+    {
+        for (i=1; i<=length($0); i++) {
+            c=substr($0,i,1)
+            if (c=="\"") quoted=!quoted
+            if (!quoted && c ~ /[[:space:]]/) emit()
+            else word=word c
+        }
+        if (quoted) exit 1
+        emit()
+        print out
+    }' /proc/cmdline) || fatal
+
+if ! store_open ro; then
+    echo "BOOTMGR_STORE_FAILED stage=open"
+    fatal
+fi
+echo "BOOTMGR_STORE_MOUNT mode=ro ok"
+if ! read_state; then
+    mode=safe
+    state_source=invalid
+fi
+read_request
+echo "BOOTMGR_REQUEST content=$request"
+
+echo "BOOTMGR_START kernel=$(uname -r) state_source=$state_source $(state_line)"
+
+prepare_stock
+target_error=""
+if [ "$request" = target ] && [ "$mode" = normal ] && [ "$attempts" -lt "$limit" ]; then
+    prepare_target
+fi
+
+# The store must be unmounted and the loop device detached before any kexec.
+if ! store_close; then
+    fatal
+fi
+
+if [ "$mode" = safe ]; then
+    if [ "$request" != none ]; then
+        if store_open_rw; then
+            consume_request || true
+            if ! store_close; then fatal; fi
+        else
+            echo "BOOTMGR_REQUEST_CONSUME failed"
+        fi
+    fi
+    boot_stock safe_mode
+elif [ "$attempts" -ge "$limit" ]; then
+    mode=safe
+    if store_open_rw; then
+        if write_state; then
+            echo "BOOTMGR_STATE_SAVE $(state_line)"
+        else
+            echo "BOOTMGR_STATE_FAILED reason=safe_mode"
+        fi
+        if [ "$request" != none ]; then
+            consume_request || true
+        fi
+        if ! store_close; then fatal; fi
+    else
+        echo "BOOTMGR_STATE_FAILED reason=safe_mode"
+        if [ "$request" != none ]; then
+            echo "BOOTMGR_REQUEST_CONSUME failed"
+        fi
+    fi
+    echo "BOOTMGR_SAFE_MODE attempts=$attempts limit=$limit"
+    boot_stock safe_mode
+else
+    case "$request" in
+        none)
+            boot_stock no_request
+            ;;
+        invalid)
+            echo "BOOTMGR_REQUEST_INVALID"
+            if store_open_rw; then
+                consume_request || true
+                if ! store_close; then fatal; fi
+            else
+                echo "BOOTMGR_REQUEST_CONSUME failed"
+            fi
+            echo "BOOTMGR_FALLBACK select=stock reason=request_invalid"
+            boot_stock request_invalid
+            ;;
+        target)
+            if [ -n "$target_error" ]; then
+                echo "BOOTMGR_TARGET_INVALID part=$target_error"
+                if store_open_rw; then
+                    consume_request || true
+                    if ! store_close; then fatal; fi
+                else
+                    echo "BOOTMGR_REQUEST_CONSUME failed"
+                fi
+                echo "BOOTMGR_FALLBACK select=stock reason=target_invalid"
+                boot_stock target_invalid
+            else
+                previous_attempts=$attempts
+                if ! store_open_rw; then
+                    echo "BOOTMGR_STATE_FAILED reason=target_attempt"
+                    echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
+                    boot_stock state_write_failed
+                elif ! record_attempt; then
+                    echo "BOOTMGR_STATE_FAILED reason=target_attempt"
+                    if ! store_close; then fatal; fi
+                    echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
+                    boot_stock state_write_failed
+                else
+                    echo "BOOTMGR_STATE_SAVE $(state_line)"
+                    if ! consume_request; then
+                        store_close || fatal
+                        echo "BOOTMGR_FALLBACK select=stock reason=request_consume_failed"
+                        boot_stock request_consume_failed
+                    fi
+                    if ! store_close; then fatal; fi
+                    echo "BOOTMGR_DECISION select=target reason=request_target"
+                    boot_target
+                fi
+            fi
+            ;;
+    esac
+fi
+
+exit 0

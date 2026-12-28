@@ -1,0 +1,272 @@
+#!/bin/busybox sh
+# Stock/target payload fixture for the store-backed QEMU boot-manager test.
+# - role=stock (or no role token): run no store operations at all.
+# - role=target: reset the store-backed attempt state after a successful boot.
+set -u
+export PATH=/bin:/sbin
+
+/bin/busybox --install -s /bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+mount -t tmpfs -o size=16m tmpfs /tmp || exit 1
+
+STATE_MAGIC=INKLAB-BOOTMGR-2
+LOOP_DEV=/dev/loop0
+STORE_ERR=/tmp/store.err
+
+attached=0
+mounted=0
+
+valid_small() {
+    case "$1" in
+        0|[1-9]|[1-9][0-9]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+valid_uint() {
+    case "$1" in
+        0|[1-9]*) ;;
+        *) return 1 ;;
+    esac
+    case "$1" in *[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 12 ] || return 1
+    return 0
+}
+
+valid_size() {
+    case "$1" in ''|0*|*[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 8 ] || return 1
+    [ "$1" -ge 1 ] && [ "$1" -le 25165824 ] || return 1
+    return 0
+}
+
+valid_sha() {
+    [ "${#1}" -eq 64 ] || return 1
+    case "$1" in *[!0-9a-f]*) return 1 ;; esac
+    return 0
+}
+
+# Paths inside the store, relative to its mount point.
+valid_rel_path() {
+    case "$1" in ''|/*|*/|*//*|*[!A-Za-z0-9._/-]*) return 1 ;; esac
+    case "/$1/" in */../*|*/./*) return 1 ;; esac
+    return 0
+}
+
+# Reject aliases in every directory component, including before rw updates.
+safe_parent() {
+    local dir="${1%/*}"
+    while [ -n "$dir" ]; do
+        [ ! -L "$dir" ] && [ -d "$dir" ] || return 1
+        dir=${dir%/*}
+    done
+}
+
+regular() {
+    safe_parent "$1" && [ ! -L "$1" ] && [ -f "$1" ] &&
+        [ "$(stat -c %h "$1")" = 1 ]
+}
+
+# ash read silently drops NUL bytes and can discard a trailing IFS separator.
+valid_records() {
+    local size
+    regular "$1" || return 1
+    size=$(stat -c %s "$1") || return 1
+    [ "$size" -le 16384 ] || return 1
+    tr -d '\000' < "$1" > /tmp/records || return 1
+    [ "$(stat -c %s /tmp/records)" = "$size" ] || return 1
+    awk -F= 'NF != 2 || !$1 || !length($2) || seen[$1]++ {exit 1}' /tmp/records
+}
+
+fatal() {
+    store_close || echo "BOOTMGR_TARGET_STORE_CLOSE_FAILED"
+    poweroff -f
+    exit 1
+}
+
+load_config() {
+    local k v
+    STORE_DEV=""; STORE_OFFSET=""; STORE_MOUNT=""; LIMIT=""
+    STATE_FILE=""; REQUEST_FILE=""; TARGET_CONFIG=""
+    STOCK_KERNEL=""; STOCK_KERNEL_SIZE=""; STOCK_KERNEL_SHA256=""
+    STOCK_INITRD=""; STOCK_INITRD_SIZE=""; STOCK_INITRD_SHA256=""
+    valid_records /etc/bootmgr.conf || return 1
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        case "$k" in
+            STORE_DEV) [ -z "$STORE_DEV" ] || return 1; STORE_DEV="$v" ;;
+            STORE_OFFSET) [ -z "$STORE_OFFSET" ] || return 1; STORE_OFFSET="$v" ;;
+            STORE_MOUNT) [ -z "$STORE_MOUNT" ] || return 1; STORE_MOUNT="$v" ;;
+            LIMIT) [ -z "$LIMIT" ] || return 1; LIMIT="$v" ;;
+            STATE_FILE) [ -z "$STATE_FILE" ] || return 1; STATE_FILE="$v" ;;
+            REQUEST_FILE) [ -z "$REQUEST_FILE" ] || return 1; REQUEST_FILE="$v" ;;
+            TARGET_CONFIG) [ -z "$TARGET_CONFIG" ] || return 1; TARGET_CONFIG="$v" ;;
+            STOCK_KERNEL) [ -z "$STOCK_KERNEL" ] || return 1; STOCK_KERNEL="$v" ;;
+            STOCK_KERNEL_SIZE) [ -z "$STOCK_KERNEL_SIZE" ] || return 1; STOCK_KERNEL_SIZE="$v" ;;
+            STOCK_KERNEL_SHA256) [ -z "$STOCK_KERNEL_SHA256" ] || return 1; STOCK_KERNEL_SHA256="$v" ;;
+            STOCK_INITRD) [ -z "$STOCK_INITRD" ] || return 1; STOCK_INITRD="$v" ;;
+            STOCK_INITRD_SIZE) [ -z "$STOCK_INITRD_SIZE" ] || return 1; STOCK_INITRD_SIZE="$v" ;;
+            STOCK_INITRD_SHA256) [ -z "$STOCK_INITRD_SHA256" ] || return 1; STOCK_INITRD_SHA256="$v" ;;
+            *) return 1 ;;
+        esac
+    done < /tmp/records
+    case "$STORE_DEV" in /dev/*) ;; *) return 1 ;; esac
+    valid_rel_path "${STORE_DEV#/}" && valid_uint "$STORE_OFFSET" || return 1
+    case "$STORE_MOUNT" in /?*) ;; *) return 1 ;; esac
+    valid_rel_path "${STORE_MOUNT#/}" || return 1
+    valid_small "$LIMIT" && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 9 ] || return 1
+    valid_rel_path "$STATE_FILE" || return 1
+    valid_rel_path "$REQUEST_FILE" || return 1
+    valid_rel_path "$TARGET_CONFIG" || return 1
+    valid_rel_path "$STOCK_KERNEL" || return 1
+    valid_rel_path "$STOCK_INITRD" || return 1
+    local paths=" " path
+    for path in "$STATE_FILE" "$STATE_FILE.tmp" "$REQUEST_FILE" "$TARGET_CONFIG" "$STOCK_KERNEL" "$STOCK_INITRD"; do
+        case "$paths" in *" $path "*) return 1 ;; esac
+        paths="$paths$path "
+    done
+    valid_size "$STOCK_KERNEL_SIZE" && valid_sha "$STOCK_KERNEL_SHA256" || return 1
+    valid_size "$STOCK_INITRD_SIZE" && valid_sha "$STOCK_INITRD_SHA256" || return 1
+    return 0
+}
+
+store_close() {
+    if [ "$mounted" = 1 ]; then
+        sync
+        umount "$STORE_MOUNT" 2>>"$STORE_ERR" || return 1
+        mounted=0
+    fi
+    if [ "$attached" = 1 ]; then
+        losetup -d "$LOOP_DEV" 2>>"$STORE_ERR" || return 1
+        [ ! -e /sys/block/loop0/loop/backing_file ] || return 1
+        attached=0
+    fi
+    return 0
+}
+
+store_open_rw() {
+    mkdir -p "$STORE_MOUNT" || return 1
+    losetup -o "$STORE_OFFSET" "$LOOP_DEV" "$STORE_DEV" 2>"$STORE_ERR" || return 1
+    attached=1
+    if mount -t ext4 -o rw "$LOOP_DEV" "$STORE_MOUNT" 2>>"$STORE_ERR"; then
+        mounted=1
+        awk -v dir="$STORE_MOUNT" '
+            $2 == dir && $4 ~ /^rw(,|$)/ {found=1}
+            END {exit !found}' /proc/mounts && return 0
+    fi
+    store_close || fatal
+    return 1
+}
+
+read_state() {
+    local magic="" s_mode="" s_attempts="" bad=0 k v
+    local file="$STORE_MOUNT/$STATE_FILE"
+    mode=normal; attempts=0; state_source=default
+    safe_parent "$file" || return 1
+    if [ ! -L "$file" ] && [ ! -e "$file" ]; then return 0; fi
+    valid_records "$file" || return 1
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        case "$k" in
+            magic)
+                [ -z "$magic" ] || bad=1
+                magic="$v"
+                ;;
+            mode)
+                [ -z "$s_mode" ] || bad=1
+                case "$v" in normal|safe) s_mode="$v" ;; *) bad=1 ;; esac
+                ;;
+            attempts)
+                [ -z "$s_attempts" ] || bad=1
+                valid_small "$v" && [ "$v" -le 99 ] || bad=1
+                s_attempts="$v"
+                ;;
+            *) bad=1 ;;
+        esac
+    done < /tmp/records
+    if [ "$bad" -eq 0 ] && [ "$magic" = "$STATE_MAGIC" ] &&
+       [ -n "$s_mode" ] && [ -n "$s_attempts" ]; then
+        mode=$s_mode
+        attempts=$s_attempts
+        state_source=disk
+    else
+        return 1
+    fi
+    return 0
+}
+
+write_state() {
+    local file="$STORE_MOUNT/$STATE_FILE"
+    local tmp="$file.tmp"
+    local text path
+    text="magic=$STATE_MAGIC
+mode=$mode
+attempts=$attempts
+"
+    safe_parent "$file" || return 1
+    for path in "$file" "$tmp"; do
+        [ ! -L "$path" ] || return 1
+        if [ -e "$path" ]; then regular "$path" || return 1; fi
+    done
+    rm -f "$tmp" || return 1
+    if printf '%s' "$text" > "$tmp" && sync &&
+       printf '%s' "$text" | cmp -s - "$tmp" &&
+       mv -f "$tmp" "$file" && sync; then
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+state_line() {
+    echo "mode=$mode attempts=$attempts limit=$LIMIT"
+}
+
+role=stock
+IFS= read -r cmdline < /proc/cmdline || exit 1
+# Only the manager's final, standalone marker requests a reset.
+case "$cmdline" in
+    bootmgr.role=target|*" bootmgr.role=target") role=target ;;
+esac
+
+if [ "$role" != target ]; then
+    echo "BOOTMGR_TARGET role=stock mark=ok"
+    echo "BOOTMGR_TARGET_DONE"
+    sync
+    poweroff -f
+    sleep 2
+    exit 0
+fi
+
+mark=ok
+if ! load_config; then
+    echo "target-store: bad config" >&2
+    mark=fail
+elif ! store_open_rw; then
+    mark=fail
+else
+    read_state || mark=fail
+    echo "BOOTMGR_TARGET_STATE stage=before $(state_line)"
+    if [ "$mark" != ok ] || [ "$state_source" != disk ] || [ "$mode" != normal ] ||
+       [ "$attempts" -lt 1 ] || [ "$attempts" -gt "$LIMIT" ] || [ -e /etc/target-fail ]; then
+        mark=fail
+    elif attempts=0 && write_state; then
+        echo "BOOTMGR_TARGET_STATE stage=after $(state_line)"
+        echo "BOOTMGR_TARGET_SAVED"
+    else
+        echo "BOOTMGR_TARGET_STATE_FAILED reason=write"
+        mark=fail
+    fi
+    store_close || fatal
+fi
+
+echo "BOOTMGR_TARGET role=target mark=$mark"
+if [ "$mark" = ok ]; then
+    echo "BOOTMGR_TARGET_DONE"
+else
+    echo "BOOTMGR_TARGET_FAILED"
+fi
+sync
+poweroff -f
+sleep 2
+exit 0
