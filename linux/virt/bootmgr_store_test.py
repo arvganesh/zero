@@ -221,6 +221,8 @@ def state_bytes(mode, attempts):
 
 
 INITIAL = {
+    "invalid_mount": (None, b"target"),
+    "target_request_alias": (None, b"target"),
     "default_stock": (None, None),
     "request_target_ok": (("normal", 2), b"target"),
     "request_invalid": (None, b"target\n"),
@@ -341,6 +343,10 @@ class BootCase:
 
 
 def build_boot_cases(name):
+    if name == "invalid_mount":
+        return [BootCase((f"Linux version {STORE_RELEASE} ",
+                          "BOOTMGR_FATAL no_bootable_payload",
+                          "reboot: Power down"), None, b"target")]
     if name == "default_stock":
         return [BootCase(tuple(header("default", "normal", 0, "none") +
                                stock_tail("no_request")), None, None)]
@@ -368,10 +374,11 @@ def build_boot_cases(name):
                    "BOOTMGR_FALLBACK select=stock reason=request_consume_failed"] +
                   stock_tail("request_consume_failed"))
         return [BootCase(tuple(events), ("normal", 1), b"target")]
-    if name in ("target_hardlink", "target_duplicate", "target_nul",
+    if name in ("target_request_alias", "target_hardlink", "target_duplicate", "target_nul",
                 "target_missing_config", "target_bad_hash", "target_bad_image",
                 "target_bad_initrd", "target_symlink", "target_bad_path"):
         part = {
+            "target_request_alias": "config",
             "target_missing_config": "config",
             "target_nul": "config",
             "target_duplicate": "config",
@@ -528,7 +535,12 @@ def prepare(name, directory, kernels, tools):
                         kernel_sha=target_kernel_sha, initrd_sha=target_initrd_sha))
 
     config = root / "inklab/target.conf"
-    if name == "target_hardlink":
+    if name == "invalid_mount":
+        conf_text = conf_text.replace("STORE_MOUNT=/mnt/store", "STORE_MOUNT=/tmp")
+    elif name == "target_request_alias":
+        config.write_text(target_conf(target_kernel_path, target_kernel_conf_bytes, b"target")
+                          .replace("/inklab/astra/initrd", "/inklab/request"))
+    elif name == "target_hardlink":
         os.link(astra_dir / "zImage", astra_dir / "alias")
     elif name == "target_duplicate":
         config.write_bytes(config.read_bytes() + b"TARGET_KERNEL=/inklab/astra/zImage\n")
@@ -743,12 +755,30 @@ def debugfs_write_file(disk, path, content, directory, tools):
     disk.write_bytes(PREFIX + fs_img.read_bytes())
 
 
+def check_builder_layout():
+    from build_manager_initramfs import make_config
+
+    layout = dict(stock_kernel_offset=0, stock_kernel_bytes=b"k" * 4097,
+                  stock_initrd_offset=8192, stock_initrd_bytes=b"i", p1_bytes=12288)
+    if len(make_config(**layout).splitlines()) != 15:
+        raise ValueError("unexpected production config schema")
+    for invalid in (dict(stock_kernel_offset=-4096), dict(stock_initrd_offset=4096),
+                    dict(stock_initrd_offset=12288), dict(stock_kernel_offset=1),
+                    dict(p1_dev="/dev/mmcblk0p10"), dict(p1_dev="/dev/../tmp")):
+        try:
+            make_config(**(layout | invalid))
+        except SystemExit:
+            continue
+        raise ValueError(f"builder accepted invalid layout: {invalid}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", choices=SCENARIOS)
     parser.add_argument("--keep", action="store_true", help="retain raw disks after successful tests")
     args = parser.parse_args()
     os.chdir(ROOT)
+    check_builder_layout()
     tools = find_tools()
     kernels = verify_inputs()
     manager_kernel = KERNELS["store"][0] / "arch/arm/boot/zImage"

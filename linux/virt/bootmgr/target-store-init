@@ -130,7 +130,7 @@ load_config() {
     done < /tmp/records
     case "$STORE_DEV" in /dev/*) ;; *) return 1 ;; esac
     valid_rel_path "${STORE_DEV#/}" && valid_uint "$STORE_OFFSET" || return 1
-    case "$STORE_MOUNT" in /?*) ;; *) return 1 ;; esac
+    case "$STORE_MOUNT" in /mnt/?*) ;; *) return 1 ;; esac
     valid_rel_path "${STORE_MOUNT#/}" || return 1
     valid_small "$LIMIT" && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 9 ] || return 1
     valid_rel_path "$STATE_FILE" || return 1

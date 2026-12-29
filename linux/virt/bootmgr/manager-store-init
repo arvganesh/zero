@@ -158,7 +158,7 @@ load_config() {
     done < /tmp/records
     case "$STORE_DEV" in /dev/*) ;; *) return 1 ;; esac
     valid_rel_path "${STORE_DEV#/}" && valid_uint "$STORE_OFFSET" || return 1
-    case "$STORE_MOUNT" in /?*) ;; *) return 1 ;; esac
+    case "$STORE_MOUNT" in /mnt/?*) ;; *) return 1 ;; esac
     valid_rel_path "${STORE_MOUNT#/}" || return 1
     valid_small "$LIMIT" && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 9 ] || return 1
     valid_rel_path "$STATE_FILE" || return 1
@@ -328,12 +328,10 @@ consume_request() {
 
 # Opening rw can replay a journal skipped by ro,noload. Never overwrite a
 # newer safe state or honor a request that vanished during recovery.
-record_attempt() {
+request_still_current() {
     read_state && [ "$mode" = normal ] && [ "$attempts" = "$previous_attempts" ] || return 1
     read_request
-    [ "$request" = target ] || return 1
-    attempts=$((attempts + 1))
-    write_state
+    [ "$request" = target ]
 }
 
 file_sha256() {
@@ -438,6 +436,13 @@ parse_target_config() {
     done < /tmp/records
     [ -n "$t_kernel" ] && [ -n "$t_kernel_size" ] && [ -n "$t_kernel_sha" ] &&
     [ -n "$t_initrd" ] && [ -n "$t_initrd_size" ] && [ -n "$t_initrd_sha" ] || return 1
+    [ "$t_kernel" != "$t_initrd" ] || return 1
+    local payload
+    for payload in "$t_kernel" "$t_initrd"; do
+        case "${payload#/}" in
+            "$STATE_FILE"|"$STATE_FILE.tmp"|"$REQUEST_FILE"|"$TARGET_CONFIG") return 1 ;;
+        esac
+    done
     return 0
 }
 
@@ -566,11 +571,6 @@ echo "BOOTMGR_REQUEST content=$request"
 
 echo "BOOTMGR_START kernel=$(uname -r) state_source=$state_source $(state_line)"
 
-target_error=""
-if [ "$request" = target ] && [ "$mode" = normal ] && [ "$attempts" -lt "$limit" ]; then
-    prepare_target
-fi
-
 # The store must be unmounted and the loop device detached before any kexec.
 if ! store_close; then
     fatal
@@ -623,39 +623,39 @@ else
             boot_stock request_invalid
             ;;
         target)
+            previous_attempts=$attempts
+            if ! store_open_rw || ! request_still_current; then
+                echo "BOOTMGR_STATE_FAILED reason=target_attempt"
+                store_close || fatal
+                echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
+                boot_stock state_write_failed
+            fi
+            # Validate and copy only from the recovered filesystem. Journal
+            # replay may have replaced the config or payloads as well.
+            prepare_target
             if [ -n "$target_error" ]; then
                 echo "BOOTMGR_TARGET_INVALID part=$target_error"
-                if store_open_rw; then
-                    consume_request || true
-                    if ! store_close; then fatal; fi
-                else
-                    echo "BOOTMGR_REQUEST_CONSUME failed"
-                fi
+                consume_request || true
+                store_close || fatal
                 echo "BOOTMGR_FALLBACK select=stock reason=target_invalid"
                 boot_stock target_invalid
-            else
-                previous_attempts=$attempts
-                if ! store_open_rw; then
-                    echo "BOOTMGR_STATE_FAILED reason=target_attempt"
-                    echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
-                    boot_stock state_write_failed
-                elif ! record_attempt; then
-                    echo "BOOTMGR_STATE_FAILED reason=target_attempt"
-                    if ! store_close; then fatal; fi
-                    echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
-                    boot_stock state_write_failed
-                else
-                    echo "BOOTMGR_STATE_SAVE $(state_line)"
-                    if ! consume_request; then
-                        store_close || fatal
-                        echo "BOOTMGR_FALLBACK select=stock reason=request_consume_failed"
-                        boot_stock request_consume_failed
-                    fi
-                    if ! store_close; then fatal; fi
-                    echo "BOOTMGR_DECISION select=target reason=request_target"
-                    boot_target
-                fi
             fi
+            attempts=$((attempts + 1))
+            if ! write_state; then
+                echo "BOOTMGR_STATE_FAILED reason=target_attempt"
+                store_close || fatal
+                echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
+                boot_stock state_write_failed
+            fi
+            echo "BOOTMGR_STATE_SAVE $(state_line)"
+            if ! consume_request; then
+                store_close || fatal
+                echo "BOOTMGR_FALLBACK select=stock reason=request_consume_failed"
+                boot_stock request_consume_failed
+            fi
+            store_close || fatal
+            echo "BOOTMGR_DECISION select=target reason=request_target"
+            boot_target
             ;;
     esac
 fi

@@ -15,6 +15,7 @@ ramdisk node inside the active FIT.
 import argparse
 import hashlib
 import lzma
+import re
 import struct
 from pathlib import Path
 import subprocess
@@ -164,7 +165,7 @@ def verify_stock_initrd_xz(data):
 
 
 def check_asset(name, expected):
-    path = CACHE / name
+    path = ROOT / CACHE / name
     data = path.read_bytes()
     if digest(data) != expected:
         raise SystemExit(f"asset checksum mismatch: {path}")
@@ -234,6 +235,21 @@ def make_config(*, stock_kernel_offset, stock_kernel_bytes, stock_initrd_offset,
                 stock_initrd_bytes, p1_dev=DEFAULT_P1_DEV,
                 p1_bytes=DEFAULT_P1_BYTES):
     """Return the production /etc/bootmgr.conf text for the given layout."""
+    if (not re.fullmatch(r"/dev/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*", p1_dev)
+            or any(part in (".", "..") for part in p1_dev.split("/"))
+            or p1_dev == "/dev/mmcblk0p10"):
+        raise SystemExit("invalid p1 device")
+    if p1_bytes % 4096 or not 4096 <= p1_bytes <= 67108864:
+        raise SystemExit("invalid p1 bytes")
+    for offset, payload in ((stock_kernel_offset, stock_kernel_bytes),
+                            (stock_initrd_offset, stock_initrd_bytes)):
+        if offset < 0 or offset % 4096:
+            raise SystemExit("p1 offsets must be nonnegative and 4096-aligned")
+        if not 1 <= len(payload) <= 25165824 or offset + len(payload) > p1_bytes:
+            raise SystemExit("invalid stock payload size or bounds")
+    if (stock_kernel_offset < stock_initrd_offset + len(stock_initrd_bytes) and
+            stock_initrd_offset < stock_kernel_offset + len(stock_kernel_bytes)):
+        raise SystemExit("overlapping stock payload slices")
     return (
         "STORE_DEV=/dev/mmcblk0p10\n"
         "STORE_OFFSET=8192\n"
@@ -324,14 +340,6 @@ def main():
     initrd_offset = args.stock_initrd_offset
     if initrd_offset is None:
         initrd_offset = (kernel_offset + len(stock_kernel) + 4095) & ~4095
-    if kernel_offset % 4096 or initrd_offset % 4096:
-        raise SystemExit("p1 offsets must be 4096-aligned")
-    if args.p1_bytes % 4096 or not (4096 <= args.p1_bytes <= 67108864):
-        raise SystemExit("invalid p1 bytes")
-    if (kernel_offset + len(stock_kernel) > args.p1_bytes or
-            initrd_offset + len(stock_initrd) > args.p1_bytes):
-        raise SystemExit("stock payload slices exceed p1 size")
-
     conf = make_config(
         stock_kernel_offset=kernel_offset,
         stock_kernel_bytes=stock_kernel,
