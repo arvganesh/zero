@@ -16,15 +16,14 @@ Outputs under target/gpl-virt/bootmgr-prod/selftest-locked/:
 import argparse
 import hashlib
 from pathlib import Path
-import subprocess
 import sys
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from build_manager_initramfs import (  # noqa: E402
-    ASSETS, CACHE, GEN_INIT_CPIO, INIT, ROOT, WORK, base_entries,
-    digest, normalize_newc_mtimes, xz_manager)
+    ASSETS, CACHE, INIT, ROOT, WORK, base_entries,
+    digest, write_newc, xz_manager)
 from build_bootmgr_fit import (  # noqa: E402
     DEFAULT_STOCK_FIT, DEFAULT_STOCK_SHA256, build_fit_bytes, write_fit)
 
@@ -113,8 +112,6 @@ def main():
     init_path = out_dir / "wrapper-init"
     write_bytes(init_path, LOCKED_WRAPPER_INIT)
 
-    if not (ROOT / GEN_INIT_CPIO).is_file():
-        raise SystemExit(f"missing gen_init_cpio: {ROOT / GEN_INIT_CPIO}")
     entries = base_entries()
     entries.append(
         f"file /init {manifest_path(init_path)} 0755 0 0")
@@ -129,8 +126,7 @@ def main():
     manifest = out_dir / "wrapper.list"
     manifest.write_text("\n".join(entries) + "\n")
 
-    archive = normalize_newc_mtimes(subprocess.check_output(
-        [str(GEN_INIT_CPIO), "-t", "0", str(manifest.resolve())], cwd=ROOT))
+    archive = write_newc(entries)
     write_bytes(out_dir / "wrapper.cpio", archive)
     image = xz_manager(archive)
     write_bytes(out_dir / "wrapper.cpio.xz", image)

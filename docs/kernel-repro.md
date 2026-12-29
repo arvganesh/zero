@@ -248,13 +248,13 @@ U-Boot; the FIT nodes still carry raw zImage/initrd bytes with compression
 
 ### Boot-manager initramfs and FIT artifacts
 
-`linux/virt/build_manager_initramfs.py` makes the newc archive deterministic:
-`gen_init_cpio -t 0` only zeroes directory/special-node mtimes and preserves
-regular-file on-disk mtimes, so `normalize_newc_mtimes()` validates every newc
-header (including the trailer) and zeroes the mtime field before XZ
-compression (`crc32` check, 1 MiB dictionary, preset 9e, no BCJ). The
-production manager initramfs is XZ; `manager-store-init` (21,875 bytes, SHA-256
-`086958bc...`) carries the marker
+`linux/virt/build_manager_initramfs.py` emits deterministic newc archives with
+a stdlib `write_newc()` writer (zeroed mtime fields including the trailer,
+strict 4-byte padding and a 512-byte-padded trailer) instead of external
+`gen_init_cpio`, then compresses with XZ (`crc32` check, 1 MiB dictionary,
+preset 9e, no BCJ); `normalize_newc_mtimes()` remains as the strict validator.
+The production manager initramfs is XZ; `manager-store-init` (23,081 bytes,
+SHA-256 `28fdcc23...`) carries the marker
 `INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next kernel command
 line as `inklab.bootmgr.marker=...`, strips inherited
 `bootmgr.role`/`inklab.bootmgr.marker` tokens, and appends
@@ -262,8 +262,12 @@ line as `inklab.bootmgr.marker=...`, strips inherited
 `INKLAB_BOOTMGR_START` because the full-machine `parse_events()` scans all
 serial lines for uppercase `BOOTMGR_`; the new token avoids spurious
 marker-derived events in the `Kernel command line:` printk while still being
-detected by the kit's capture scans. `target-store-init` (9,547 bytes, SHA-256
-`a6d693f9...`) is the target fixture init; `safe_parent()` rejects symlinks and
+detected by the kit's capture scans. The manager validates the exact device
+pair, 8192-byte store prefix and store capacity before attaching; after rw
+journal replay it re-reads both decision records and compares bounded digests,
+falling back to stock without mutating changed or unreadable records.
+`target-store-init` (9,942 bytes, SHA-256 `27e01411...`) is the target fixture
+init with the same layout validation; `safe_parent()` rejects symlinks and
 non-directories in existing parent components but treats missing components as
 absent, so writes fail when the parent directory is missing. The manager
 `bootmgr.conf` has exactly 15 keys (`STORE_DEV=/dev/mmcblk0p10`,
@@ -277,24 +281,24 @@ misaligned, overlapping or out-of-bounds values and `P1_DEV == STORE_DEV`.
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/manager.cpio.xz | 1530552 | 42ff3785ff6bc452ec2351c59c836ace4c5449a83158fc9bf65b89f440257a5d |
+| target/gpl-virt/bootmgr-prod/manager.cpio.xz | 1531716 | e4614d3ceeed3c3f375e94e3a6456dc1e177c28abd657c5cce381b09dd3ffbd9 |
 | target/gpl-virt/bootmgr-prod/bootmgr.conf | 491 | 6f076fbe6ae6e637a0a1d73ce92de4aef8e836865ebf630fce8975c4b02bc1f2 |
 | target/gpl-virt/bootmgr-prod/manager.list | 875 | 0d5b174f84a3823c7aab04051a3459c52abf0898bf1aded31ad004f64aa470b2 |
 
-The raw newc manager archive is 2,628,096 bytes, SHA-256
-`0a0701955c4f447ad54e50c056ff66226ca698d13f2127806f63670f3994608a`; strict
+The raw newc manager archive is 2,629,120 bytes, SHA-256
+`4d2fb40a3f57928c756e97b6480fca2a6b2b11cb22565bc2ffe5f9cc4ca707fa`; strict
 XZ decode returns it with zero unused bytes. The production p1 FIT was built
 with kernel A XZ and that manager initramfs:
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/bootmgr.itb | 6588035 | 2ba14f38219e3b188594d8ddd47fe389d266f984d20607032a848142dbc97d9a |
+| target/gpl-virt/bootmgr-prod/bootmgr.itb | 6589199 | 3a4b233030e942d4bfac197b2a6d179faa8b7359134503b8ffcb59f31e9b1a33 |
 | bootmgr.itb.hashed-nodes | 177 | b72ff2b0b0be177e9c9d52c6155f158956e2e23e44d497a6def959fba83a1c57 |
 | bootmgr-fit.sha256 sidecar | 301 | (records FIT, kernel, ramdisk and stock-fit hashes) |
-| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | 9a223c2214d9a5f7f58bf30c2d24b413880fcf42350fbbdb2d0ab395f5512ca7 |
+| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | d69396df3266ac0d40ada1cef2837df3bfc75e186be11e4fca5f2f9bdb110e1a |
 | p1-bootmgr.img.sha256 | 81 | (records the p1 image hash; verified OK) |
 
-`bootmgr-fit.sha256` records kernel `b91b014d...`, ramdisk `42ff3785...` and
+`bootmgr-fit.sha256` records kernel `b91b014d...`, ramdisk `e4614d3c...` and
 stock-fit `e7a242494d6fb271037b98e64bce287a410e279844ef1e01abd9a55c9255bccb`.
 `linux/virt/bootmgr_fit_verify.py` verifies the FIT and p1 image and returns
 rc=0 with those kernel/ramdisk hashes (the pinned stock FIT itself is not
@@ -319,16 +323,16 @@ The locked selftest FIT uses the same kernel A XZ and a locked wrapper ramdisk
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| selftest-locked.itb | 6588195 | 474d7fda26fffcd77cd54d29704142d45b7f167d380fb90bcccb9bfabc0707c4 |
-| wrapper.cpio | 2628608 | a673fcb735c05327a5c51ddfd6d100314540206fbceaf07012e28608791ad759 |
-| wrapper.cpio.xz | 1530712 | 234e54dd15b7badd9859bde197aa05633e04a021cb4725f2636cec2f5b4db91b |
+| selftest-locked.itb | 6589435 | a8054f20ef0cbbbb1fbe8004385c8142c324c8825c682b78f08951bec8695ec5 |
+| wrapper.cpio | 2629632 | fa06ac9a47e873f1e427eb37b337f3e0858d03cc76a217351269632e4b7e11eb |
+| wrapper.cpio.xz | 1531952 | 22a5954bc42c363b007ae3713ea94ff7f70e4a4abd175d9e6433e6e19aa60b87 |
 | wrapper.init (wrapper-init) | 121 | d324ffd365f8632171b2957cb9b07af0d6258c8c8f442ed0fa64ae7f3d061b21 |
 | wrapper.list | 958 | 89ba2675f0693927b9dc241e757eb5672fca0c1e12845bfbf03eef5d39473e08 |
 
 `bootmgr_fit_verify.py --locked-wrapper` accepts it (rc=0, expected kernel
-`b91b014d...`/ramdisk `234e54dd...`); `SHA256SUMS` in
+`b91b014d...`/ramdisk `22a5954b...`); `SHA256SUMS` in
 `target/gpl-virt/bootmgr-prod/selftest-locked/` matches the rebuilt files. The
-locked FIT is 2,269 bytes below `off_k=6,590,464`, so the full-machine harness
+locked FIT is 1,029 bytes below `off_k=6,590,464`, so the full-machine harness
 reuses the same shared tail layout as production when building the locked p1
 image. Historical locked gzip artifacts remain in
 `target/gpl-virt/bootmgr-prod-lzo/` and
@@ -338,7 +342,7 @@ image. Historical locked gzip artifacts remain in
 
 `python3 linux/virt/bootmgr_fullmachine_test.py --keep` passes **8/8
 scenarios** against the rebuilt XZ kernel A FITs, with artifacts in
-`target/gpl-virt/bootmgr-fullmachine-test/run-9umasacd` (812 KB with
+`target/gpl-virt/bootmgr-fullmachine-test/run-al8fpy44` (812 KB with
 `SHA256SUMS`). The harness verifies the p1 image and both input FITs
 (`verify_fit`) before QEMU and checks events, fault injection, state/request
 files, temporary files, immutable partitions and FIT kernel/ramdisk hashes per
@@ -346,12 +350,12 @@ run. It covers the unlocked and locked profiles: default stock boot, target
 success (including target-success state reset), target failure then safe mode,
 invalid target fallback, invalid request consumption, invalid stock fatal,
 locked default stock and locked target success. Recorded FIT hashes in the run
-are `2ba14f38...` (unlocked) and `474d7fda...` (locked); serial logs show the
+are `3a4b2330...` (unlocked) and `a8054f20...` (locked); serial logs show the
 marker propagated to the next command line, target role appended last, and no
 spurious marker-derived events. The earlier passing run `run-_iu_nzfn` (and
 older `run-2ujcla6n`) are preserved alongside it. The store/manager suite
 `python3 linux/virt/bootmgr_store_test.py` passes **25/25** (latest
-`target/gpl-virt/bootmgr-store-test/run-0rfxg_t9`, ~1.9 GB), including
+`target/gpl-virt/bootmgr-store-test/run-e8z2bk9x`, ~1.9 GB), including
 invalid mount and payload-alias rejection plus p1 layout validation.
 
 These are local QEMU results, not physical-device proof. The p1 device was not
@@ -430,13 +434,13 @@ python3 linux/virt/build_locked_fixture.py
 python3 linux/virt/bootmgr_fit_verify.py \
   target/gpl-virt/bootmgr-prod/bootmgr.itb \
   --expected-kernel-sha256 b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e \
-  --expected-ramdisk-sha256 42ff3785ff6bc452ec2351c59c836ace4c5449a83158fc9bf65b89f440257a5d
+  --expected-ramdisk-sha256 e4614d3ceeed3c3f375e94e3a6456dc1e177c28abd657c5cce381b09dd3ffbd9
 python3 linux/virt/bootmgr_fit_verify.py --p1-image \
   target/gpl-virt/bootmgr-prod/p1-bootmgr.img
 python3 linux/virt/bootmgr_fit_verify.py --locked-wrapper \
   target/gpl-virt/bootmgr-prod/selftest-locked/selftest-locked.itb \
   --expected-kernel-sha256 b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e \
-  --expected-ramdisk-sha256 234e54dd15b7badd9859bde197aa05633e04a021cb4725f2636cec2f5b4db91b
+  --expected-ramdisk-sha256 22a5954bc42c363b007ae3713ea94ff7f70e4a4abd175d9e6433e6e19aa60b87
 ```
 
 ## Board comparison and remaining checks
