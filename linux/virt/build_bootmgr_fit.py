@@ -28,8 +28,8 @@ WORK = Path("target/gpl-virt")
 DEFAULT_STOCK_FIT = Path("/tmp/inklab-fit/fit-stock-dev.itb")
 DEFAULT_STOCK_SHA256 = (
     "e7a242494d6fb271037b98e64bce287a410e279844ef1e01abd9a55c9255bccb")
-DEFAULT_KERNEL = Path("target/gpl-repro/kernel-a/zImage")
-DEFAULT_RAMDISK = WORK / "bootmgr-prod/manager.cpio.gz"
+DEFAULT_KERNEL = Path("target/gpl-repro/kernel-a-xz/zImage")
+DEFAULT_RAMDISK = WORK / "bootmgr-prod/manager.cpio.xz"
 DEFAULT_OUT = WORK / "bootmgr-prod/bootmgr.itb"
 P1_BYTES = 13631488
 
@@ -170,13 +170,17 @@ def replace_image_node(node_bytes, node, hash_node, data_prop, hash_value_prop,
     return bytes(out), new_hash
 
 
-def build(stock_path, kernel_path, ramdisk_path, out_path,
-          stock_sha256=DEFAULT_STOCK_SHA256):
-    data = stock_path.read_bytes()
+def build_fit_bytes(stock_bytes, kernel_new, ramdisk_new,
+                    stock_sha256=DEFAULT_STOCK_SHA256):
+    """Transform the stock FIT bytes around the new payloads.
+
+    Returns a dict with the FIT bytes, sidecar values and summary fields so a
+    caller (the p1 image builder) can iterate on layout-dependent inputs
+    without writing files.
+    """
+    data = stock_bytes
     if sha256(data) != stock_sha256:
-        raise SystemExit(f"stock FIT checksum mismatch: {stock_path}")
-    kernel_new = kernel_path.read_bytes()
-    ramdisk_new = ramdisk_path.read_bytes()
+        raise SystemExit("stock FIT checksum mismatch")
     assert kernel_new and ramdisk_new
 
     h = parse_header(data)
@@ -287,8 +291,6 @@ def build(stock_path, kernel_path, ramdisk_path, out_path,
     out = bytes(hdr) + data[40:h["off_dt_struct"]] + new_struct + rest
     assert len(out) == new_h["totalsize"]
     assert len(out) <= P1_BYTES, (len(out), P1_BYTES)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(out)
 
     # ---------------- verification ----------------
     h2 = parse_header(out)
@@ -345,23 +347,67 @@ def build(stock_path, kernel_path, ramdisk_path, out_path,
         else:
             assert prop_value(out, h2, p2) == prop_value(data, h, p), p["name"]
 
-    # Sidecars keep the region hashing inputs inspectable for test evidence.
-    (out_path.parent / (out_path.name + ".hashed-nodes")).write_bytes(new_hn_val)
     slen = struct.unpack(">II", prop_value(out, h2, prop(sig2, "hashed-strings")))[1]
-    (out_path.parent / (out_path.name + ".hashed-strings-len")).write_text(str(slen))
+    return {
+        "out": out,
+        "hashed_nodes": new_hn_val,
+        "hashed_strings_len": slen,
+        "stock_size": len(data),
+        "stock_sha256": sha256(data),
+        "stock_totalsize": h["totalsize"],
+        "delta_struct": delta,
+        "totalsize": new_h["totalsize"],
+        "kernel_size": len(kernel_new),
+        "kernel_sha256": new_k_hash.hex(),
+        "ramdisk_size": len(ramdisk_new),
+        "ramdisk_sha256": new_r_hash.hex(),
+        "shadow_kernel_size": len(shadow_k),
+        "shadow_ramdisk_size": len(shadow_r),
+        "old_hashed_nodes_len": hn["len"],
+        "new_hashed_nodes_len": len(new_hn_val),
+    }
 
-    print(f"stock FIT: {len(data)} bytes sha256={sha256(data)}")
-    print(f"stock totalsize={h['totalsize']}")
-    print(f"delta_struct={delta} new totalsize={new_h['totalsize']} "
-          f"({new_h['totalsize']/1024/1024:.3f} MiB)")
+
+def write_fit(out_path, result):
+    """Write the FIT bytes and its inspectable hashed-nodes sidecars."""
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(result["out"])
+    (out_path.parent / (out_path.name + ".hashed-nodes")).write_bytes(
+        result["hashed_nodes"])
+    (out_path.parent / (out_path.name + ".hashed-strings-len")).write_text(
+        str(result["hashed_strings_len"]))
+
+
+def print_summary(result):
+    out = result["out"]
+    print(f"stock FIT: {result['stock_size']} bytes "
+          f"sha256={result['stock_sha256']}")
+    print(f"stock totalsize={result['stock_totalsize']}")
+    print(f"delta_struct={result['delta_struct']} new totalsize="
+          f"{result['totalsize']} ({result['totalsize']/1024/1024:.3f} MiB)")
     print(f"output FIT: {len(out)} bytes sha256={sha256(out)} "
           f"p1_slack={P1_BYTES - len(out)}")
-    print(f"shadow kernel node {len(shadow_k)} bytes; "
-          f"shadow ramdisk node {len(shadow_r)} bytes")
-    print(f"active kernel {len(kernel_new)} bytes sha256={new_k_hash.hex()}")
-    print(f"active ramdisk {len(ramdisk_new)} bytes sha256={new_r_hash.hex()}")
-    print(f"old hashed-nodes len={hn['len']} new len={len(new_hn_val)}")
-    return out
+    print(f"shadow kernel node {result['shadow_kernel_size']} bytes; "
+          f"shadow ramdisk node {result['shadow_ramdisk_size']} bytes")
+    print(f"active kernel {result['kernel_size']} bytes "
+          f"sha256={result['kernel_sha256']}")
+    print(f"active ramdisk {result['ramdisk_size']} bytes "
+          f"sha256={result['ramdisk_sha256']}")
+    print(f"old hashed-nodes len={result['old_hashed_nodes_len']} "
+          f"new len={result['new_hashed_nodes_len']}")
+
+
+def build(stock_path, kernel_path, ramdisk_path, out_path,
+          stock_sha256=DEFAULT_STOCK_SHA256):
+    stock_bytes = stock_path.read_bytes()
+    if sha256(stock_bytes) != stock_sha256:
+        raise SystemExit(f"stock FIT checksum mismatch: {stock_path}")
+    result = build_fit_bytes(stock_bytes, kernel_path.read_bytes(),
+                             ramdisk_path.read_bytes(), stock_sha256)
+    write_fit(out_path, result)
+    print_summary(result)
+    return result["out"]
 
 
 def main():

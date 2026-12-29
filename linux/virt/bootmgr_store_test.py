@@ -1,8 +1,8 @@
 """Exercise the store-backed p1 boot-manager profile on QEMU virt."""
 import argparse
 from dataclasses import dataclass
-import gzip
 import hashlib
+import lzma
 import os
 from pathlib import Path
 import re
@@ -52,6 +52,9 @@ PREFIX = bytes((i * 37 + 11) & 0xFF for i in range(STORE_OFFSET))
 STATE_MAGIC = "INKLAB-BOOTMGR-2"
 LIMIT = 3
 BAD_KERNEL = b"INKLAB-BAD-KERNEL " * 4096
+P1_DEV = "/dev/vdb"
+P1_ALIGN = 4096
+P1_KERNEL_OFFSET = 4096
 
 SHIM_SCRIPT = """#!/bin/busybox sh
 out() { echo "$@" > /dev/console; }
@@ -127,9 +130,17 @@ def base_entries():
     return entries
 
 
-def cpio_gzip(manifest):
+def align_up(value, alignment=P1_ALIGN):
+    return (value + alignment - 1) & ~(alignment - 1)
+
+
+def cpio_xz(manifest):
     archive = subprocess.check_output([WORK / "bootmgr-out/usr/gen_init_cpio", "-t", "0", manifest])
-    return gzip.compress(archive, mtime=0)
+    return lzma.compress(
+        archive, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
+        filters=[{"id": lzma.FILTER_LZMA2,
+                  "preset": 9 | lzma.PRESET_EXTREME,
+                  "dict_size": 1 << 20}])
 
 
 def manager_initrd(directory, conf_text, fail_target_load):
@@ -152,7 +163,7 @@ def manager_initrd(directory, conf_text, fail_target_load):
         entries.append(f"file /etc/fail-target-load {marker} 0644 0 0")
     manifest = directory / "manager.list"
     manifest.write_text("\n".join(entries) + "\n")
-    return cpio_gzip(manifest)
+    return cpio_xz(manifest)
 
 
 def payload_initrd(directory, kind, conf_text, fixture, target_fail=False):
@@ -171,10 +182,10 @@ def payload_initrd(directory, kind, conf_text, fixture, target_fail=False):
         entries.append(f"file /etc/target-fail {marker} 0644 0 0")
     manifest = directory / f"{kind}.list"
     manifest.write_text("\n".join(entries) + "\n")
-    return cpio_gzip(manifest)
+    return cpio_xz(manifest)
 
 
-def store_conf(stock_bytes, stock_initrd):
+def store_conf(stock_bytes, stock_initrd, kernel_offset, initrd_offset, p1_bytes):
     return (
         "STORE_DEV=/dev/vda\n"
         f"STORE_OFFSET={STORE_OFFSET}\n"
@@ -183,10 +194,12 @@ def store_conf(stock_bytes, stock_initrd):
         "STATE_FILE=inklab/bootmgr.state\n"
         "REQUEST_FILE=inklab/request\n"
         "TARGET_CONFIG=inklab/target.conf\n"
-        "STOCK_KERNEL=inklab/stock/zImage\n"
+        f"P1_DEV={P1_DEV}\n"
+        f"P1_BYTES={p1_bytes}\n"
+        f"STOCK_KERNEL_OFFSET={kernel_offset}\n"
         f"STOCK_KERNEL_SIZE={len(stock_bytes)}\n"
         f"STOCK_KERNEL_SHA256={digest(stock_bytes)}\n"
-        "STOCK_INITRD=inklab/stock/initrd\n"
+        f"STOCK_INITRD_OFFSET={initrd_offset}\n"
         f"STOCK_INITRD_SIZE={len(stock_initrd)}\n"
         f"STOCK_INITRD_SHA256={digest(stock_initrd)}\n"
     )
@@ -435,12 +448,10 @@ def build_boot_cases(name):
         ]
         return [BootCase(tuple(events), None, None)]
     if name == "store_bad":
-        events = [
-            f"Linux version {STORE_RELEASE} ",
-            "BOOTMGR_STORE_FAILED stage=open",
-            "BOOTMGR_FATAL no_bootable_payload",
-            "reboot: Power down",
-        ]
+        events = ([f"Linux version {STORE_RELEASE} ",
+                   "BOOTMGR_STORE_FAILED stage=open",
+                   "BOOTMGR_FALLBACK select=stock reason=store_open_failed"] +
+                  stock_tail("store_open_failed"))
         return [BootCase(tuple(events), None, None)]
     raise ValueError(f"unknown scenario: {name}")
 
@@ -450,12 +461,8 @@ SCENARIOS = {name: build_boot_cases(name) for name in INITIAL}
 
 def prepare(name, directory, kernels, tools):
     root = directory / "root"
-    stock_dir = root / "inklab/stock"
     astra_dir = root / "inklab/astra"
-    stock_dir.mkdir(parents=True)
     astra_dir.mkdir(parents=True)
-    stock_bytes = kernels["stock"]
-    stock_present = True
     target_kernel_file = kernels["store"]
     target_kernel_conf_bytes = kernels["store"]
     target_kernel_path = "/inklab/astra/zImage"
@@ -469,11 +476,7 @@ def prepare(name, directory, kernels, tools):
     target_initrd_present = True
     manager_fail_target = name == "target_load_fail"
 
-    if name == "stock_bad_image":
-        stock_bytes = BAD_KERNEL
-    elif name == "stock_missing":
-        stock_present = False
-    elif name == "target_missing_config":
+    if name == "target_missing_config":
         target_conf_present = False
     elif name == "target_bad_hash":
         target_kernel_sha = digest(b"wrong-target-kernel")
@@ -491,11 +494,16 @@ def prepare(name, directory, kernels, tools):
     elif name == "attempts_accumulate":
         target_initrd_fail = True
 
-    # The stock initrd is built first because its digest is pinned in the
-    # manager's trusted configuration.
-    stock_conf = store_conf(stock_bytes, b"placeholder")
-    stock_initrd = payload_initrd(directory, "stock", stock_conf, "stock")
-    conf_text = store_conf(stock_bytes, stock_initrd)
+    # The stock initrd is built first because its digest and length are pinned
+    # in the manager's trusted configuration and determine the p1 layout.
+    placeholder_conf = store_conf(b"x", b"y", 4096, 8192, 12288)
+    stock_initrd = payload_initrd(directory, "stock", placeholder_conf, "stock")
+    p1_kernel = kernels["stock"]
+    kernel_offset = P1_KERNEL_OFFSET
+    initrd_offset = align_up(kernel_offset + len(p1_kernel))
+    p1_bytes = align_up(initrd_offset + len(stock_initrd))
+    conf_text = store_conf(p1_kernel, stock_initrd, kernel_offset, initrd_offset,
+                           p1_bytes)
     target_initrd = payload_initrd(directory, "target", conf_text,
                                    "target-fail" if target_initrd_fail else "target",
                                    target_fail=target_initrd_fail)
@@ -506,11 +514,9 @@ def prepare(name, directory, kernels, tools):
     if name == "target_bad_initrd":
         target_initrd_file = target_initrd[:-1] + bytes([target_initrd[-1] ^ 1])
 
-    if stock_present:
-        (stock_dir / "zImage").write_bytes(stock_bytes)
-    (stock_dir / "initrd").write_bytes(stock_initrd)
     if target_kernel_symlink:
-        os.symlink("/inklab/stock/zImage", astra_dir / "zImage")
+        (astra_dir / "real.zImage").write_bytes(target_kernel_conf_bytes)
+        os.symlink("/inklab/astra/real.zImage", astra_dir / "zImage")
     else:
         (astra_dir / "zImage").write_bytes(target_kernel_file)
     if target_initrd_present:
@@ -537,6 +543,16 @@ def prepare(name, directory, kernels, tools):
     if initial_request is not None:
         (root / "inklab/request").write_bytes(initial_request)
 
+    p1_image = bytearray(p1_bytes)
+    p1_image[kernel_offset:kernel_offset + len(p1_kernel)] = p1_kernel
+    p1_image[initrd_offset:initrd_offset + len(stock_initrd)] = stock_initrd
+    if name == "stock_bad_image":
+        p1_image[kernel_offset + 100] ^= 0xFF
+    elif name == "stock_missing":
+        p1_image = bytearray(kernel_offset)
+    p1_disk = directory / "p1.raw"
+    p1_disk.write_bytes(bytes(p1_image))
+
     disk = directory / "disk.raw"
     if name == "store_bad":
         disk.write_bytes(PREFIX + bytes(1 << 20))
@@ -559,16 +575,18 @@ def prepare(name, directory, kernels, tools):
             raise ValueError(f"unexpected fs image size: {len(fs_bytes)}")
         disk.write_bytes(PREFIX + fs_bytes)
 
-    ramdisk = directory / "manager.cpio.gz"
+    ramdisk = directory / "manager.cpio.xz"
     ramdisk.write_bytes(manager_initrd(directory, conf_text, manager_fail_target))
-    return disk, ramdisk, SCENARIOS[name], name != "store_bad"
+    return disk, p1_disk, ramdisk, SCENARIOS[name], name != "store_bad"
 
 
-def run(kernel, ramdisk, disk, log, readonly=False):
+def run(kernel, ramdisk, disk, p1_disk, log, readonly=False):
     command = [
         "qemu-system-arm", "-machine", "virt,highmem=off", "-cpu", "cortex-a15",
         "-accel", "tcg", "-smp", "1", "-m", "1024M", "-display", "none",
         "-monitor", "none", "-nic", "none", "-no-reboot", "-serial", "stdio",
+        "-drive", f"file={p1_disk},format=raw,if=none,id=vd1,readonly=on",
+        "-device", "virtio-blk-device,drive=vd1",
         "-drive", f"file={disk},format=raw,if=none,id=vd0,readonly={'on' if readonly else 'off'}",
         "-device", "virtio-blk-device,drive=vd0", "-kernel", str(kernel),
         "-initrd", str(ramdisk), "-append", INPUT_CMDLINE,
@@ -743,15 +761,19 @@ def main():
     for name in names:
         directory = out / name
         directory.mkdir(exist_ok=True)
-        disk, ramdisk, boots, has_fs = prepare(name, directory, kernels, tools)
+        disk, p1_disk, ramdisk, boots, has_fs = prepare(name, directory, kernels, tools)
         artifacts.extend([directory / "bootmgr.conf", ramdisk])
         for number, boot in enumerate(boots, 1):
             label = name if len(boots) == 1 else f"{name}-{number}"
             log = out / label / "serial.log"
             log.parent.mkdir(exist_ok=True)
             try:
-                serial = run(manager_kernel, ramdisk, disk, log, readonly=boot.readonly)
+                p1_before = p1_disk.read_bytes()
+                serial = run(manager_kernel, ramdisk, disk, p1_disk, log,
+                             readonly=boot.readonly)
                 verify(serial, boot, disk, directory, has_fs, tools)
+                if p1_disk.read_bytes() != p1_before:
+                    raise ValueError("p1 fixture changed")
                 if boot.readd_request:
                     debugfs_write_file(disk, "/inklab/request", b"target", directory, tools)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -765,8 +787,9 @@ def main():
             passed += 1
             if not args.keep:
                 disk.unlink()
+                p1_disk.unlink()
                 continue
-        artifacts.append(disk)
+        artifacts.extend([disk, p1_disk])
     with (out / "SHA256SUMS").open("w") as sums:
         for path in artifacts:
             if path.exists():

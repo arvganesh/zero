@@ -11,8 +11,8 @@ imported lazily only when verification is actually performed.
 """
 import argparse
 from dataclasses import dataclass
-import gzip
 import hashlib
+import lzma
 import os
 from pathlib import Path
 import re
@@ -49,6 +49,7 @@ STOCK_FIT_SHA256 = (
     "e7a242494d6fb271037b98e64bce287a410e279844ef1e01abd9a55c9255bccb")
 
 PROD_FIT_DEFAULT = ROOT / "target/gpl-virt/bootmgr-prod/bootmgr.itb"
+PROD_P1_DEFAULT = ROOT / "target/gpl-virt/bootmgr-prod/p1-bootmgr.img"
 LOCKED_FIT_DEFAULT = (
     ROOT / "target/gpl-virt/bootmgr-prod/selftest-locked/selftest-locked.itb")
 
@@ -62,8 +63,8 @@ BUSYBOX_SHA256 = (
 
 TARGET_INIT = ROOT / "linux/virt/bootmgr/target-store-init"
 TARGET_INIT_SHA256 = (
-    "bdf1c9da80c6ee3afafad29a111ff5b763f8d34a43fd416648d9e74fb7ee20c3")
-TARGET_INIT_SIZE = 8482
+    "0fa141c423ebf3d2f9d1c68f4c31fa49ee9568f95d309076a5427457b66396be")
+TARGET_INIT_SIZE = 9543
 
 # Exact locked-wrapper /init text (121 bytes); verified by the FIT verifier.
 LOCKED_WRAPPER_INIT = (
@@ -199,8 +200,9 @@ def get_verifier():
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
-    from bootmgr_fit_verify import stock_payloads, verify_fit
-    return verify_fit, stock_payloads
+    from bootmgr_fit_verify import (
+        _expected_conf_text, stock_payloads, verify_fit, verify_p1_image)
+    return verify_fit, stock_payloads, verify_p1_image, _expected_conf_text
 
 
 # ---------------------------------------------------------------------------
@@ -388,15 +390,18 @@ def parse_newc(raw):
     return records
 
 
-def deterministic_gzip(data):
-    """Deterministic gzip member: mtime=0, fixed flags/OS, raw deflate level 9."""
-    data = bytes(data)
-    compressor = zlib.compressobj(9, zlib.DEFLATED, -zlib.MAX_WBITS)
-    body = compressor.compress(data) + compressor.flush()
-    header = b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x02\x03"
-    trailer = struct.pack(
-        "<II", zlib.crc32(data) & 0xFFFFFFFF, len(data) & 0xFFFFFFFF)
-    return header + body + trailer
+def deterministic_xz(data):
+    """Deterministic XZ stream: crc32, 1 MiB dict, preset 9e, no BCJ."""
+    return lzma.compress(
+        bytes(data),
+        format=lzma.FORMAT_XZ,
+        check=lzma.CHECK_CRC32,
+        filters=[{
+            "id": lzma.FILTER_LZMA2,
+            "preset": 9 | lzma.PRESET_EXTREME,
+            "dict_size": 1 << 20,
+        }],
+    )
 
 
 BASE_DIR_NAMES = (
@@ -438,31 +443,13 @@ def target_fixture_entries(busybox_bytes, target_init_bytes, conf_text,
 
 def build_fixture_initrd(busybox_bytes, target_init_bytes, conf_text,
                          target_fail=False):
-    """Build the deterministic gzipped target fixture initramfs."""
-    return deterministic_gzip(encode_newc(target_fixture_entries(
+    """Build the deterministic XZ-compressed target fixture initramfs."""
+    return deterministic_xz(encode_newc(target_fixture_entries(
         busybox_bytes, target_init_bytes, conf_text, target_fail=target_fail)))
 
 
 def state_bytes(mode, attempts):
     return f"magic={STATE_MAGIC}\nmode={mode}\nattempts={attempts}\n".encode()
-
-
-def store_conf(stock_bytes, stock_initrd):
-    return (
-        "STORE_DEV=/dev/mmcblk0p10\n"
-        f"STORE_OFFSET={STORE_OFFSET}\n"
-        "STORE_MOUNT=/mnt/userstore\n"
-        f"LIMIT={LIMIT}\n"
-        "STATE_FILE=inklab/bootmgr.state\n"
-        "REQUEST_FILE=inklab/request\n"
-        "TARGET_CONFIG=inklab/target.conf\n"
-        "STOCK_KERNEL=inklab/stock/zImage\n"
-        f"STOCK_KERNEL_SIZE={len(stock_bytes)}\n"
-        f"STOCK_KERNEL_SHA256={digest(stock_bytes)}\n"
-        "STOCK_INITRD=inklab/stock/initrd\n"
-        f"STOCK_INITRD_SIZE={len(stock_initrd)}\n"
-        f"STOCK_INITRD_SHA256={digest(stock_initrd)}\n"
-    )
 
 
 def target_conf(kernel_bytes, initrd_bytes, kernel_sha=None, initrd_sha=None,
@@ -993,7 +980,7 @@ def verify_fit_bundle(fit, stock_fit=None, *, locked_wrapper=False):
             f"stock FIT checksum mismatch: {actual_stock_sha} != "
             f"{sidecar['stock_fit']}")
 
-    verify_fit, _ = get_verifier()
+    verify_fit, _, _, _ = get_verifier()
     summary = verify_fit(
         fit, stock_fit=stock_fit,
         expected_kernel_sha256=sidecar["kernel"],
@@ -1059,11 +1046,11 @@ def immutable_digests(disk):
     }
 
 
-def make_disk(disk_path, fit_bytes, template_bytes, root_files, tools):
+def make_disk(disk_path, p1_bytes, template_bytes, root_files, tools):
     """Create a sparse PW7 GPT+ext4 disk fixture under /tmp."""
-    if len(fit_bytes) > P1_BYTES:
+    if len(p1_bytes) != P1_BYTES:
         raise ValueError(
-            f"FIT {len(fit_bytes)} exceeds p1 region {P1_BYTES}")
+            f"p1 image size {len(p1_bytes)} != {P1_BYTES}")
     if len(template_bytes) < 512:
         raise ValueError("GPT template too short")
 
@@ -1112,7 +1099,7 @@ def make_disk(disk_path, fit_bytes, template_bytes, root_files, tools):
     write_slice(disk_path, pe_lba * 512, entries)
     write_slice(disk_path, bak_pe_lba * 512, entries)
     write_slice(disk_path, bak_lba * 512, backup_header)
-    write_slice(disk_path, P1_OFFSET, fit_bytes)
+    write_slice(disk_path, P1_OFFSET, p1_bytes)
     write_slice(disk_path, P10_START * 512, PREFIX)
     write_slice(disk_path, FS_LBA * 512, fs_bytes)
     return disk_path
@@ -1283,10 +1270,7 @@ def run_qemu(qemu, machine, uboot, disk, ser_sock, mon_sock, stderr_path,
 
 def build_scenario_root_files(spec, stock_kernel, stock_initrd, busybox_bytes,
                               target_init_bytes, conf_text):
-    root_files = {
-        "inklab/stock/initrd": stock_initrd,
-        "inklab/stock/zImage": BAD_KERNEL if spec.corrupt_stock else stock_kernel,
-    }
+    root_files = {}
     fixture_lines = [
         f"scenario={spec.name}",
         f"locked={spec.locked}",
@@ -1344,7 +1328,9 @@ def run_scenario(spec, args, context, out, artifacts):
     busybox_bytes = context["busybox_bytes"]
     target_init_bytes = context["target_init_bytes"]
     conf_text = context["conf_text"]
-    fit_bytes = context["fit_bytes"]["locked" if spec.locked else "unlocked"]
+    variant = "locked" if spec.locked else "unlocked"
+    p1_base = context["p1_images"][variant]
+    p1_layout = context["p1_layout"]
     tools = context["tools"]
     qemu = context["qemu"]
     uboot = context["uboot"]
@@ -1360,8 +1346,17 @@ def run_scenario(spec, args, context, out, artifacts):
         if args.keep:
             artifacts.append(save_text(
                 scenario_dir / "fixture.txt", fixture_text))
+        if spec.corrupt_stock:
+            off_k = p1_layout["off_k"]
+            ksize = p1_layout["stock_kernel_size"]
+            pattern = (BAD_KERNEL * (ksize // len(BAD_KERNEL) + 1))[:ksize]
+            corrupted = bytearray(p1_base)
+            corrupted[off_k:off_k + ksize] = pattern
+            p1_bytes = bytes(corrupted)
+        else:
+            p1_bytes = p1_base
         disk = work / "emmc.img"
-        make_disk(disk, fit_bytes, template_bytes, root_files, tools)
+        make_disk(disk, p1_bytes, template_bytes, root_files, tools)
         baseline = immutable_digests(disk)
         if args.keep:
             baseline_text = "".join(
@@ -1461,6 +1456,9 @@ def main(argv=None):
         "--stock-fit", type=Path, default=STOCK_FIT_DEFAULT,
         help="pinned stock FIT used as reference and payload source")
     parser.add_argument(
+        "--p1-image", type=Path, default=PROD_P1_DEFAULT,
+        help="unlocked production p1 image (default: %(default)s)")
+    parser.add_argument(
         "--unlocked-fit", type=Path, default=PROD_FIT_DEFAULT,
         help="unlocked production p1 FIT (default: %(default)s)")
     parser.add_argument(
@@ -1484,28 +1482,77 @@ def main(argv=None):
         raise ValueError("internal locked wrapper init pin mismatch")
 
     stock_fit = verify_pin(args.stock_fit, STOCK_FIT_SHA256, "stock FIT")
-    _, stock_payloads = get_verifier()
+    verify_fit, stock_payloads, verify_p1_image, expected_conf_text = (
+        get_verifier())
     stock_kernel, stock_initrd = stock_payloads(stock_fit)
     template_bytes = GPT_TEMPLATE.read_bytes()
+
+    p1_path = Path(args.p1_image)
+    if not p1_path.is_file():
+        raise ValueError(f"production p1 image missing: {p1_path}")
+    p1_data = p1_path.read_bytes()
+    p1_summary = verify_p1_image(
+        p1_data, stock_fit=stock_fit, locked_wrapper=False)
+    p1_sidecar = p1_path.parent / (p1_path.name + ".sha256")
+    if not p1_sidecar.is_file():
+        raise ValueError(f"p1 checksum sidecar missing: {p1_sidecar}")
+    expected_sidecar = f"{p1_summary['sha256']}  {p1_path.name}\n".encode("ascii")
+    if p1_sidecar.read_bytes() != expected_sidecar:
+        raise ValueError(f"p1 checksum sidecar content mismatch: {p1_sidecar}")
 
     needed_unlocked = any(not SCENARIOS[name].locked for name in names)
     needed_locked = any(SCENARIOS[name].locked for name in names)
     fit_summaries = {}
-    fit_bytes = {}
+    p1_images = {"unlocked": p1_data}
+    p1_layout = {
+        "off_k": p1_summary["off_k"],
+        "off_r": p1_summary["off_r"],
+        "stock_kernel_size": p1_summary["stock_kernel_size"],
+        "stock_initrd_size": p1_summary["stock_initrd_size"],
+    }
     if needed_unlocked:
         fit_path = Path(args.unlocked_fit)
         fit_summaries["unlocked"] = verify_fit_bundle(
             fit_path, stock_fit=stock_fit, locked_wrapper=False)
-        fit_bytes["unlocked"] = fit_path.read_bytes()
+        unlocked_fit_bytes = fit_path.read_bytes()
+        if unlocked_fit_bytes != p1_data[:p1_summary["fit_size"]]:
+            raise ValueError(
+                "production FIT does not match p1 image FIT prefix")
     if needed_locked:
         fit_path = Path(args.locked_fit)
         fit_summaries["locked"] = verify_fit_bundle(
             fit_path, stock_fit=stock_fit, locked_wrapper=True)
-        fit_bytes["locked"] = fit_path.read_bytes()
+        locked_fit_path = Path(fit_path)
+        locked_fit_bytes = locked_fit_path.read_bytes()
+        off_k = p1_summary["off_k"]
+        if len(locked_fit_bytes) > off_k:
+            raise ValueError(
+                f"locked FIT {len(locked_fit_bytes)} exceeds p1 "
+                f"kernel offset {off_k}")
+        locked_p1 = (
+            locked_fit_bytes
+            + b"\x00" * (off_k - len(locked_fit_bytes))
+            + p1_data[off_k:])
+        if len(locked_p1) != P1_BYTES:
+            raise ValueError("locked p1 image size mismatch")
+        locked_summary = verify_p1_image(
+            locked_p1, stock_fit=stock_fit, locked_wrapper=True)
+        for key in ("off_k", "off_r", "stock_kernel_size",
+                    "stock_initrd_size"):
+            if locked_summary[key] != p1_layout[key]:
+                raise ValueError(
+                    f"locked p1 layout mismatch for {key}: "
+                    f"{locked_summary[key]} != {p1_layout[key]}")
+        p1_images["locked"] = locked_p1
 
     OUT.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix="run-", dir=str(OUT)))
     print(f"Artifacts: {out}", flush=True)
+    print(
+        f"Verified p1 image: sha256={p1_summary['sha256']} "
+        f"size={p1_summary['size']} fit_size={p1_summary['fit_size']} "
+        f"off_k={p1_summary['off_k']} off_r={p1_summary['off_r']} "
+        f"slack={p1_summary['slack']}", flush=True)
     for key, summary in fit_summaries.items():
         print(
             f"Verified FIT {key}: sha256={summary['sha256']} "
@@ -1520,8 +1567,9 @@ def main(argv=None):
         "stock_initrd": stock_initrd,
         "busybox_bytes": busybox_bytes,
         "target_init_bytes": target_init_bytes,
-        "conf_text": store_conf(stock_kernel, stock_initrd),
-        "fit_bytes": fit_bytes,
+        "conf_text": expected_conf_text().decode("ascii"),
+        "p1_images": p1_images,
+        "p1_layout": p1_layout,
     }
     artifacts = []
     passed = 0

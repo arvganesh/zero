@@ -3,12 +3,19 @@
 
 The initramfs contains the trusted /init (manager-store-init), the pinned
 static busybox + musl kexec stack and a generated /etc/bootmgr.conf. All
-policy values are embedded in the signed p1 FIT; nothing is read from the
-user store until after the initramfs has verified the store layout.
+policy values are embedded in the signed p1 FIT; the stock kernel and stock
+initramfs are read as pinned raw slices from the p1 partition itself, so no
+payload has to live on the user store. Nothing is read from the user store
+until after the initramfs has verified its configuration and store layout.
+
+The newc archive is compressed deterministically with XZ (crc32 check,
+1 MiB dictionary, no BCJ filter).  The resulting manager.cpio.xz is the
+ramdisk node inside the active FIT.
 """
 import argparse
-import gzip
 import hashlib
+import lzma
+import struct
 from pathlib import Path
 import subprocess
 
@@ -36,20 +43,124 @@ ASSETS = {
                               "064a6aacc93e846882fd46772b89e6e659c16dfe03d0a2928de53f7f1e69c019"),
 }
 
-# Current retail device p1 payloads (fit-stock-dev.itb): dev kernel and
-# dev ramdisk, matching the FIT dumped from the owner device.
-DEFAULT_STOCK_KERNEL = Path("/tmp/inklab-fit/kernel-dev.bin")
-DEFAULT_STOCK_KERNEL_SIZE = 7801896
-DEFAULT_STOCK_KERNEL_SHA256 = (
-    "71260c63882d8da79cd44afcebaafe654b675a017768c4a6d386b897cc2dc433")
-DEFAULT_STOCK_INITRD = Path("/tmp/inklab-fit/rd-dev.cpio")
-DEFAULT_STOCK_INITRD_SIZE = 2778624
-DEFAULT_STOCK_INITRD_SHA256 = (
+# Stock payload pins (from the owner device FIT and decompressed Image).
+ZIMAGE_MAGIC = bytes.fromhex("18286f01")
+STOCK_IMAGE = Path("/tmp/inklab-fit/kernel-image.bin")
+STOCK_IMAGE_SIZE = 20351356
+STOCK_IMAGE_SHA256 = (
+    "602383217aaded436fbdbc9cf78ffeea2a95c8f4eff31397a8e38df412118ff4")
+STOCK_INITRD_RAW = Path("/tmp/inklab-fit/rd-dev.cpio")
+STOCK_INITRD_RAW_SIZE = 2778624
+STOCK_INITRD_RAW_SHA256 = (
     "e483de780be3b6d15fa01500e3a47ab2954edb547108563a1601eec9db196a35")
+
+# Deterministic XZ encoding of the stock initrd (see xz_stock_initrd).
+STOCK_INITRD_XZ_SIZE = 1773640
+STOCK_INITRD_XZ_SHA256 = (
+    "31938389eb4d4bd06b657676f98e33369a80799496e8529d8c15a39b148a694a")
+
+# Stock zImage rebuilt with the stock Image compressed using the kernel's
+# ARM XZ settings (scripts/xz_wrap.sh).  Filled in by the stock-xz build.
+DEFAULT_STOCK_KERNEL = Path("target/gpl-repro/stock-xz/zImage")
+DEFAULT_STOCK_KERNEL_SIZE = 4984144
+DEFAULT_STOCK_KERNEL_SHA256 = (
+    "2840b3c8ec7fd1464f1b8ac85743db10a7fb95eee8236583e05e3dd53835a5a9")
+# The decompressor rodata also contains a false-positive XZ magic at 25,568;
+# only the pinned stream offset decodes the stock Image.
+STOCK_KERNEL_XZ_OFFSET = 25924
+
+DEFAULT_P1_DEV = "/dev/mmcblk0p1"
+DEFAULT_P1_BYTES = 13631488
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def xz_manager(data):
+    return lzma.compress(
+        data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
+        filters=[{"id": lzma.FILTER_LZMA2,
+                  "preset": 9 | lzma.PRESET_EXTREME,
+                  "dict_size": 1 << 20}])
+
+
+def xz_stock_initrd():
+    """Return the deterministic XZ encoding of the pinned stock initrd raw."""
+    raw = STOCK_INITRD_RAW.read_bytes()
+    if len(raw) != STOCK_INITRD_RAW_SIZE or digest(raw) != STOCK_INITRD_RAW_SHA256:
+        raise SystemExit(f"stock initrd raw pin mismatch: {STOCK_INITRD_RAW}")
+    data = lzma.compress(
+        raw, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
+        filters=[{"id": lzma.FILTER_LZMA2,
+                  "preset": 9 | lzma.PRESET_EXTREME,
+                  "dict_size": 1 << 20}])
+    if (len(data) != STOCK_INITRD_XZ_SIZE or
+            digest(data) != STOCK_INITRD_XZ_SHA256):
+        raise SystemExit("stock initrd XZ pin mismatch (encoder changed?)")
+    return data
+
+
+def decode_xz_strict(data, expected_size=None, expected_sha256=None):
+    """Decode exactly one XZ stream and verify optional size/hash pins."""
+    obj = lzma.LZMADecompressor(format=lzma.FORMAT_XZ)
+    try:
+        out = obj.decompress(data)
+    except lzma.LZMAError as error:
+        raise SystemExit(f"XZ decode error: {error}")
+    if not obj.eof:
+        raise SystemExit("truncated XZ stream")
+    if obj.unused_data:
+        raise SystemExit("trailing bytes after XZ stream")
+    if expected_size is not None and len(out) != expected_size:
+        raise SystemExit(f"XZ output size {len(out)} != {expected_size}")
+    if expected_sha256 is not None and digest(out) != expected_sha256:
+        raise SystemExit("XZ output checksum mismatch")
+    return out
+
+
+def verify_stock_kernel_xz(data):
+    """Strictly validate the stock XZ zImage rebuilt from the stock Image."""
+    if DEFAULT_STOCK_KERNEL_SIZE is None or DEFAULT_STOCK_KERNEL_SHA256 is None:
+        raise SystemExit("stock XZ kernel pins are not configured")
+    if len(data) != DEFAULT_STOCK_KERNEL_SIZE:
+        raise SystemExit(
+            f"stock kernel XZ size {len(data)} != {DEFAULT_STOCK_KERNEL_SIZE}")
+    if digest(data) != DEFAULT_STOCK_KERNEL_SHA256:
+        raise SystemExit("stock kernel XZ checksum mismatch")
+    if len(data) < 64 or data[36:40] != ZIMAGE_MAGIC:
+        raise SystemExit("stock kernel XZ zImage magic mismatch")
+    xz_magic = b"\xfd7zXZ\x00"
+    pinned = STOCK_KERNEL_XZ_OFFSET
+    if pinned is None:
+        raise SystemExit("stock kernel XZ offset pin is not configured")
+    if data[pinned:pinned + len(xz_magic)] != xz_magic:
+        raise SystemExit(f"stock kernel missing XZ magic at offset {pinned}")
+    # The decompressor rodata contains a false-positive XZ magic earlier in
+    # the zImage; only the pinned stream offset may decode the stock Image.
+    obj = lzma.LZMADecompressor(format=lzma.FORMAT_XZ)
+    try:
+        image = obj.decompress(data[pinned:])
+    except lzma.LZMAError as error:
+        raise SystemExit(f"stock kernel embedded XZ error: {error}")
+    if not obj.eof:
+        raise SystemExit("stock kernel embedded XZ stream truncated")
+    tail = obj.unused_data
+    if len(tail) < 4:
+        raise SystemExit("stock kernel missing piggy size trailer")
+    size_trailer = struct.unpack("<I", tail[:4])[0]
+    if size_trailer != len(image):
+        raise SystemExit(
+            f"stock kernel size trailer {size_trailer} != {len(image)}")
+    if len(image) != STOCK_IMAGE_SIZE or digest(image) != STOCK_IMAGE_SHA256:
+        raise SystemExit("stock kernel decompressed Image pin mismatch")
+    return {"xz_offset": pinned, "image_size": len(image)}
+
+
+def verify_stock_initrd_xz(data):
+    if len(data) != STOCK_INITRD_XZ_SIZE or digest(data) != STOCK_INITRD_XZ_SHA256:
+        raise SystemExit("stock initrd XZ pin mismatch")
+    decode_xz_strict(data, STOCK_INITRD_RAW_SIZE, STOCK_INITRD_RAW_SHA256)
 
 
 def check_asset(name, expected):
@@ -58,6 +169,16 @@ def check_asset(name, expected):
     if digest(data) != expected:
         raise SystemExit(f"asset checksum mismatch: {path}")
     return path
+
+
+def manifest_path(path):
+    """Return a gen_init_cpio manifest path free of spaces where possible."""
+    path = Path(path)
+    resolved = (ROOT / path).resolve() if not path.is_absolute() else path.resolve()
+    try:
+        return resolved.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(resolved)
 
 
 def base_entries():
@@ -73,7 +194,7 @@ def normalize_newc_mtimes(raw):
     gen_init_cpio applies ``-t 0`` only to directories and special nodes and
     copies the on-disk mtime for regular files; since the generated
     /etc/bootmgr.conf is rewritten on each build, its mtime would otherwise
-    change the archive (and gzip) hash on every run.
+    change the archive (and compression) hash on every run.
     """
     data = bytearray(raw)
     pos = 0
@@ -109,77 +230,121 @@ def normalize_newc_mtimes(raw):
     return bytes(data)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stock-kernel", type=Path, default=DEFAULT_STOCK_KERNEL)
-    parser.add_argument("--stock-initrd", type=Path, default=DEFAULT_STOCK_INITRD)
-    parser.add_argument("--store-dev", default="/dev/mmcblk0p10")
-    parser.add_argument("--store-offset", default="8192")
-    parser.add_argument("--store-mount", default="/mnt/userstore")
-    parser.add_argument("--limit", default="3")
-    parser.add_argument("--out-dir", type=Path, default=WORK / "bootmgr-prod")
-    args = parser.parse_args()
+def make_config(*, stock_kernel_offset, stock_kernel_bytes, stock_initrd_offset,
+                stock_initrd_bytes, p1_dev=DEFAULT_P1_DEV,
+                p1_bytes=DEFAULT_P1_BYTES):
+    """Return the production /etc/bootmgr.conf text for the given layout."""
+    return (
+        "STORE_DEV=/dev/mmcblk0p10\n"
+        "STORE_OFFSET=8192\n"
+        "STORE_MOUNT=/mnt/userstore\n"
+        "LIMIT=3\n"
+        "STATE_FILE=inklab/bootmgr.state\n"
+        "REQUEST_FILE=inklab/request\n"
+        "TARGET_CONFIG=inklab/target.conf\n"
+        f"P1_DEV={p1_dev}\n"
+        f"P1_BYTES={p1_bytes}\n"
+        f"STOCK_KERNEL_OFFSET={stock_kernel_offset}\n"
+        f"STOCK_KERNEL_SIZE={len(stock_kernel_bytes)}\n"
+        f"STOCK_KERNEL_SHA256={digest(stock_kernel_bytes)}\n"
+        f"STOCK_INITRD_OFFSET={stock_initrd_offset}\n"
+        f"STOCK_INITRD_SIZE={len(stock_initrd_bytes)}\n"
+        f"STOCK_INITRD_SHA256={digest(stock_initrd_bytes)}\n"
+    )
 
-    stock_kernel = args.stock_kernel.read_bytes()
-    stock_initrd = args.stock_initrd.read_bytes()
-    if (args.stock_kernel == DEFAULT_STOCK_KERNEL and
-            digest(stock_kernel) != DEFAULT_STOCK_KERNEL_SHA256):
-        raise SystemExit("default stock kernel checksum mismatch")
-    if (args.stock_initrd == DEFAULT_STOCK_INITRD and
-            digest(stock_initrd) != DEFAULT_STOCK_INITRD_SHA256):
-        raise SystemExit("default stock initrd checksum mismatch")
-    if len(stock_kernel) != DEFAULT_STOCK_KERNEL_SIZE and args.stock_kernel == DEFAULT_STOCK_KERNEL:
-        raise SystemExit("default stock kernel size mismatch")
-    if len(stock_initrd) != DEFAULT_STOCK_INITRD_SIZE and args.stock_initrd == DEFAULT_STOCK_INITRD:
-        raise SystemExit("default stock initrd size mismatch")
 
+def write_manager_initramfs(out_dir, conf_text):
+    """Write bootmgr.conf, manager.list, manager.cpio.xz and SHA256SUMS.
+
+    Returns a dict with the XZ image bytes and hashes for the FIT builder.
+    The caller is responsible for validating the layout values in conf_text.
+    """
+    out_dir = Path(out_dir)
     init_src = ROOT / INIT / "manager-store-init"
     if not init_src.is_file() or init_src.is_symlink():
         raise SystemExit(f"missing manager init: {init_src}")
     if not (ROOT / GEN_INIT_CPIO).is_file():
         raise SystemExit(f"missing gen_init_cpio: {GEN_INIT_CPIO}")
 
-    out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    conf = (
-        f"STORE_DEV={args.store_dev}\n"
-        f"STORE_OFFSET={args.store_offset}\n"
-        f"STORE_MOUNT={args.store_mount}\n"
-        f"LIMIT={args.limit}\n"
-        "STATE_FILE=inklab/bootmgr.state\n"
-        "REQUEST_FILE=inklab/request\n"
-        "TARGET_CONFIG=inklab/target.conf\n"
-        "STOCK_KERNEL=inklab/stock/zImage\n"
-        f"STOCK_KERNEL_SIZE={len(stock_kernel)}\n"
-        f"STOCK_KERNEL_SHA256={digest(stock_kernel)}\n"
-        "STOCK_INITRD=inklab/stock/initrd\n"
-        f"STOCK_INITRD_SIZE={len(stock_initrd)}\n"
-        f"STOCK_INITRD_SHA256={digest(stock_initrd)}\n"
-    )
     conf_path = out_dir / "bootmgr.conf"
-    conf_path.write_text(conf)
+    conf_path.write_text(conf_text)
 
     entries = base_entries()
-    entries.append(f"file /init {INIT / 'manager-store-init'} 0755 0 0")
+    entries.append(
+        f"file /init {manifest_path(INIT / 'manager-store-init')} 0755 0 0")
     for dest, (name, expected) in ASSETS.items():
-        entries.append(f"file {dest} {check_asset(name, expected)} 0755 0 0")
-    entries.append(f"file /etc/bootmgr.conf {conf_path} 0644 0 0")
+        entries.append(
+            f"file {dest} {manifest_path(check_asset(name, expected))} "
+            f"0755 0 0")
+    entries.append(
+        f"file /etc/bootmgr.conf {manifest_path(conf_path)} 0644 0 0")
     manifest = out_dir / "manager.list"
     manifest.write_text("\n".join(entries) + "\n")
 
     archive = normalize_newc_mtimes(subprocess.check_output(
         [str(GEN_INIT_CPIO), "-t", "0", str(manifest.resolve())], cwd=ROOT))
-    image = gzip.compress(archive, mtime=0)
-    out = out_dir / "manager.cpio.gz"
+    image = xz_manager(archive)
+    out = out_dir / "manager.cpio.xz"
     out.write_bytes(image)
     (out_dir / "SHA256SUMS").write_text(
-        f"{digest(image)}  manager.cpio.gz\n"
+        f"{digest(image)}  manager.cpio.xz\n"
         f"{digest(conf_path.read_bytes())}  bootmgr.conf\n"
         f"{digest(manifest.read_bytes())}  manager.list\n")
-    print(f"wrote {out} ({len(image)} bytes)")
+    return {
+        "image": image,
+        "image_size": len(image),
+        "image_sha256": digest(image),
+        "archive_size": len(archive),
+        "archive_sha256": digest(archive),
+        "conf_sha256": digest(conf_path.read_bytes()),
+        "manifest_sha256": digest(manifest.read_bytes()),
+        "path": out,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stock-kernel", type=Path, default=ROOT / DEFAULT_STOCK_KERNEL)
+    parser.add_argument("--stock-kernel-offset", type=int, default=None)
+    parser.add_argument("--stock-initrd-offset", type=int, default=None)
+    parser.add_argument("--p1-dev", default=DEFAULT_P1_DEV)
+    parser.add_argument("--p1-bytes", type=int, default=DEFAULT_P1_BYTES)
+    parser.add_argument("--out-dir", type=Path, default=WORK / "bootmgr-prod")
+    args = parser.parse_args()
+
+    stock_kernel = args.stock_kernel.read_bytes()
+    verify_stock_kernel_xz(stock_kernel)
+    stock_initrd = xz_stock_initrd()
+    verify_stock_initrd_xz(stock_initrd)
+
+    kernel_offset = args.stock_kernel_offset
+    if kernel_offset is None:
+        kernel_offset = 0
+    initrd_offset = args.stock_initrd_offset
+    if initrd_offset is None:
+        initrd_offset = (kernel_offset + len(stock_kernel) + 4095) & ~4095
+    if kernel_offset % 4096 or initrd_offset % 4096:
+        raise SystemExit("p1 offsets must be 4096-aligned")
+    if args.p1_bytes % 4096 or not (4096 <= args.p1_bytes <= 67108864):
+        raise SystemExit("invalid p1 bytes")
+    if (kernel_offset + len(stock_kernel) > args.p1_bytes or
+            initrd_offset + len(stock_initrd) > args.p1_bytes):
+        raise SystemExit("stock payload slices exceed p1 size")
+
+    conf = make_config(
+        stock_kernel_offset=kernel_offset,
+        stock_kernel_bytes=stock_kernel,
+        stock_initrd_offset=initrd_offset,
+        stock_initrd_bytes=stock_initrd,
+        p1_dev=args.p1_dev,
+        p1_bytes=args.p1_bytes)
+    result = write_manager_initramfs(args.out_dir, conf)
+    print(f"wrote {ROOT / result['path']} ({result['image_size']} bytes)")
+    print(f"manager XZ sha256={result['image_sha256']} raw={result['archive_size']}")
     print(f"stock kernel: {len(stock_kernel)} bytes sha256={digest(stock_kernel)}")
     print(f"stock initrd: {len(stock_initrd)} bytes sha256={digest(stock_initrd)}")
-    print(f"config: {conf_path}")
+    print(f"config: {args.out_dir / 'bootmgr.conf'}")
 
 
 if __name__ == "__main__":

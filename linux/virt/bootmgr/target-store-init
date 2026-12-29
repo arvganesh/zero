@@ -42,6 +42,20 @@ valid_size() {
     return 0
 }
 
+valid_p1_bytes() {
+    case "$1" in ''|0*|*[!0-9]*) return 1 ;; esac
+    [ "${#1}" -le 8 ] || return 1
+    [ "$1" -ge 4096 ] && [ "$1" -le 67108864 ] || return 1
+    [ $(( $1 % 4096 )) -eq 0 ] || return 1
+    return 0
+}
+
+valid_p1_offset() {
+    valid_uint "$1" || return 1
+    [ $(( $1 % 4096 )) -eq 0 ] || return 1
+    return 0
+}
+
 valid_sha() {
     [ "${#1}" -eq 64 ] || return 1
     case "$1" in *[!0-9a-f]*) return 1 ;; esac
@@ -90,8 +104,9 @@ load_config() {
     local k v
     STORE_DEV=""; STORE_OFFSET=""; STORE_MOUNT=""; LIMIT=""
     STATE_FILE=""; REQUEST_FILE=""; TARGET_CONFIG=""
-    STOCK_KERNEL=""; STOCK_KERNEL_SIZE=""; STOCK_KERNEL_SHA256=""
-    STOCK_INITRD=""; STOCK_INITRD_SIZE=""; STOCK_INITRD_SHA256=""
+    P1_DEV=""; P1_BYTES=""
+    STOCK_KERNEL_OFFSET=""; STOCK_KERNEL_SIZE=""; STOCK_KERNEL_SHA256=""
+    STOCK_INITRD_OFFSET=""; STOCK_INITRD_SIZE=""; STOCK_INITRD_SHA256=""
     valid_records /etc/bootmgr.conf || return 1
     while IFS='=' read -r k v || [ -n "$k" ]; do
         case "$k" in
@@ -102,10 +117,12 @@ load_config() {
             STATE_FILE) [ -z "$STATE_FILE" ] || return 1; STATE_FILE="$v" ;;
             REQUEST_FILE) [ -z "$REQUEST_FILE" ] || return 1; REQUEST_FILE="$v" ;;
             TARGET_CONFIG) [ -z "$TARGET_CONFIG" ] || return 1; TARGET_CONFIG="$v" ;;
-            STOCK_KERNEL) [ -z "$STOCK_KERNEL" ] || return 1; STOCK_KERNEL="$v" ;;
+            P1_DEV) [ -z "$P1_DEV" ] || return 1; P1_DEV="$v" ;;
+            P1_BYTES) [ -z "$P1_BYTES" ] || return 1; P1_BYTES="$v" ;;
+            STOCK_KERNEL_OFFSET) [ -z "$STOCK_KERNEL_OFFSET" ] || return 1; STOCK_KERNEL_OFFSET="$v" ;;
             STOCK_KERNEL_SIZE) [ -z "$STOCK_KERNEL_SIZE" ] || return 1; STOCK_KERNEL_SIZE="$v" ;;
             STOCK_KERNEL_SHA256) [ -z "$STOCK_KERNEL_SHA256" ] || return 1; STOCK_KERNEL_SHA256="$v" ;;
-            STOCK_INITRD) [ -z "$STOCK_INITRD" ] || return 1; STOCK_INITRD="$v" ;;
+            STOCK_INITRD_OFFSET) [ -z "$STOCK_INITRD_OFFSET" ] || return 1; STOCK_INITRD_OFFSET="$v" ;;
             STOCK_INITRD_SIZE) [ -z "$STOCK_INITRD_SIZE" ] || return 1; STOCK_INITRD_SIZE="$v" ;;
             STOCK_INITRD_SHA256) [ -z "$STOCK_INITRD_SHA256" ] || return 1; STOCK_INITRD_SHA256="$v" ;;
             *) return 1 ;;
@@ -119,15 +136,27 @@ load_config() {
     valid_rel_path "$STATE_FILE" || return 1
     valid_rel_path "$REQUEST_FILE" || return 1
     valid_rel_path "$TARGET_CONFIG" || return 1
-    valid_rel_path "$STOCK_KERNEL" || return 1
-    valid_rel_path "$STOCK_INITRD" || return 1
+    case "$P1_DEV" in /dev/*) ;; *) return 1 ;; esac
+    valid_rel_path "${P1_DEV#/}" || return 1
+    [ "$P1_DEV" != "$STORE_DEV" ] || return 1
+    valid_p1_bytes "$P1_BYTES" || return 1
+    valid_p1_offset "$STOCK_KERNEL_OFFSET" || return 1
+    valid_p1_offset "$STOCK_INITRD_OFFSET" || return 1
+    valid_size "$STOCK_KERNEL_SIZE" && valid_sha "$STOCK_KERNEL_SHA256" || return 1
+    valid_size "$STOCK_INITRD_SIZE" && valid_sha "$STOCK_INITRD_SHA256" || return 1
+    local k_end=$((STOCK_KERNEL_OFFSET + STOCK_KERNEL_SIZE))
+    local r_end=$((STOCK_INITRD_OFFSET + STOCK_INITRD_SIZE))
+    [ "$k_end" -le "$P1_BYTES" ] || return 1
+    [ "$r_end" -le "$P1_BYTES" ] || return 1
+    if [ "$STOCK_KERNEL_OFFSET" -lt "$r_end" ] &&
+       [ "$STOCK_INITRD_OFFSET" -lt "$k_end" ]; then
+        return 1
+    fi
     local paths=" " path
-    for path in "$STATE_FILE" "$STATE_FILE.tmp" "$REQUEST_FILE" "$TARGET_CONFIG" "$STOCK_KERNEL" "$STOCK_INITRD"; do
+    for path in "$STATE_FILE" "$STATE_FILE.tmp" "$REQUEST_FILE" "$TARGET_CONFIG"; do
         case "$paths" in *" $path "*) return 1 ;; esac
         paths="$paths$path "
     done
-    valid_size "$STOCK_KERNEL_SIZE" && valid_sha "$STOCK_KERNEL_SHA256" || return 1
-    valid_size "$STOCK_INITRD_SIZE" && valid_sha "$STOCK_INITRD_SHA256" || return 1
     return 0
 }
 

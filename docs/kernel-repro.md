@@ -1,4 +1,4 @@
-# PW7 AO5 kernel reproduction, 2026-12-28
+# PW7 AO5 kernel reproduction, 2026-12-29
 
 **Status.** The baseline and kernel A have been rebuilt locally, verified and
 exercised in full-machine QEMU. The owner device reports 5.20.3.0.2 build
@@ -9,7 +9,12 @@ Neither archived image is a local rebuild. No device was accessed.
 
 Kernel A is the rebuilt stock configuration plus `CONFIG_KEXEC=y` (4-line,
 56-byte config delta) and a KEXEC-only build fix around MediaTek
-`crash_setup_regs`. The build results and remaining limits follow.
+`crash_setup_regs`. Production p1 uses ARM XZ-compressed kernel A and a rebuilt
+XZ wrapper around the stock Image (config delta vs kernel A: `KERNEL_LZO y->n`,
+`KERNEL_XZ n->y`); the earlier LZO and gzip/`manager.cpio.gz` artifacts are
+preserved in `target/gpl-repro/kernel-a/`, `target/gpl-virt/bootmgr-prod-lzo/`
+and `target/gpl-virt/bootmgr-prod-pre-marker/`. The build results and remaining
+limits follow.
 
 ## Inputs and measurements
 
@@ -55,8 +60,12 @@ genuine GCC 11.3.0 as `arm-linux-gnueabihf-gcc`, cross binutils, Python 3,
 flex, bison, bc, libssl-dev, libelf-dev, kmod, cpio, perl and lzop. The earlier
 sandbox denial of `/var/run/docker.sock` was resolved by using that local image
 with `--pull=never --network=none`. The build script is `target/gpl-repro/build.sh`
-with modes `baseline` and `kernel-a`; it pins the input hashes, checks the
-generated config deltas, and records `build.sha256` beside each output.
+with modes `baseline`, `kernel-a` and `p1-xz`; it pins the input hashes, checks
+the generated config deltas, and records `build.sha256` beside each output.
+`p1-xz` (offline `inklab-kernel-gcc113:jammy` image) builds kernel A with XZ,
+saves its artifacts, then relinks only the ARM compressed wrapper around the
+stock Image with `KBSS_SZ=0x110478`; an optional `SEED_OUT_TAR` reuses a prior
+`out.tar` while still checking the resulting hashes.
 
 Build environment: `KBUILD_BUILD_TIMESTAMP='Fri Dec 18 04:40:13 UTC 2026'`,
 `KBUILD_BUILD_USER=oe-user`, `KBUILD_BUILD_HOST=oe-host`,
@@ -100,7 +109,7 @@ have no definitions in the public source, so `olddefconfig` drops them. Four
 dropped symbols were already disabled in the stock config. The toolchain
 metadata changes and `CC_CAN_LINK*` probes are build-environment differences.
 
-### Kernel A build
+### Kernel A build (historical LZO artifact)
 
 Kernel A starts from the baseline config, enables `KEXEC` and rebuilds `zImage`
 only (the boot manager needs no new modules or DTBs). It applies
@@ -177,16 +186,67 @@ the stock kernel, so its direct dependency on those drivers is low; storage,
 kexec and power stability during the short manager session still require
 device-side validation.
 
+### Kernel A and stock wrapper XZ rebuild (production)
+
+`target/gpl-repro/build.sh p1-xz` is the production build mode (offline
+`inklab-kernel-gcc113:jammy` image). It builds kernel A with `KERNEL_XZ=y`
+instead of `KERNEL_LZO=y`, verifies the 4-line/56-byte KEXEC delta is unchanged
+relative to baseline, and saves the kernel A artifacts before relinking only
+the ARM compressed wrapper around the pinned stock Image
+(`/tmp/inklab-fit/kernel-image.bin`). The wrapper relink uses the guarded
+`stock-wrapper` Makefile target with `KBSS_SZ=0x110478` and writes `zImage`,
+`piggy_data` and `compressed-vmlinux` into `target/gpl-repro/stock-xz/`. An
+optional `SEED_OUT_TAR` reuses a previous `out.tar`; a full clean end-to-end
+rerun of `p1-xz` after the wrapper integration has not yet been repeated (the
+kernel A XZ and stock wrapper artifacts were built and verified separately).
+
+Relative to the LZO kernel A config, the XZ config delta is 2 lines / 37 bytes
+(`config-vs-kernel-a.delta`, SHA-256
+`ddba7666ba400f5473ba2b04a5c97519baed5ed64add33a5177bce314086a5dc`):
+
+```text
+ KERNEL_LZO y -> n
+ KERNEL_XZ n -> y
+```
+
+Kernel A (XZ) and the stock XZ wrapper carry the same generated config
+(157,673 bytes, SHA-256
+`ffa2bbdb75fe82ebf58f587225df9cd0abd42cae310de2a1e0962af7f4f795ed`,
+`CONFIG_RD_XZ=y` and `CONFIG_RD_GZIP=y`). The kernel A config delta vs baseline
+remains 56 bytes (`2f5c1ae1...`); its banner is unchanged from the LZO build.
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| target/gpl-repro/kernel-a-xz/zImage | 4978720 | b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e |
+| target/gpl-repro/kernel-a-xz/config-vs-kernel-a.delta | 37 | ddba7666ba400f5473ba2b04a5c97519baed5ed64add33a5177bce314086a5dc |
+| target/gpl-repro/stock-xz/zImage | 4984144 | 2840b3c8ec7fd1464f1b8ac85743db10a7fb95eee8236583e05e3dd53835a5a9 |
+| target/gpl-repro/stock-xz/piggy_data | 4958160 | b16621458d995d5e00c740755c93c5fc1d9e3854e28ba74df99ab67fca3fd632 |
+| target/gpl-repro/stock-xz/compressed-vmlinux | 5177580 | 696783e2f3710bd36b88619cc96b834af2906c65dc050d09e0552c11494bef1d |
+
+Both zImages are ARM XZ kernels: magic `18286f01` at offset 36 (SHA-256
+`9fc5bf3c...`), XZ stream (header `fd377a585a00`) starting at offset 25,924,
+with a 4-byte little-endian uncompressed-size trailer after the stream and 60
+post-trailer bytes. Kernel A XZ decodes to a 20,348,540-byte Image (SHA-256
+`7abee1067d6405c254a31a9d5fcf86445463a5e955b61bea6552a725013f902e`,
+identical to the LZO kernel A Image), stream ends at 4,978,656 with trailer
+20,348,540 and post-trailer SHA-256 `4163eb07...`. The stock XZ wrapper decodes
+to a 20,351,356-byte Image (SHA-256
+`602383217aaded436fbdbc9cf78ffeea2a95c8f4eff31397a8e38df412118ff4`, byte
+identical to the pinned stock Image), stream ends at 4,984,080 with trailer
+20,351,356 and post-trailer SHA-256 `94928f53...`. The zImage's own
+decompressor stub handles the XZ stream, so it remains bootable under stock
+U-Boot; the FIT nodes still carry raw zImage/initrd bytes with compression
+`none`.
+
 ### Boot-manager initramfs and FIT artifacts
 
-`linux/virt/build_manager_initramfs.py` was fixed to make the newc archive
-deterministic: `gen_init_cpio -t 0` only zeroes directory/special-node mtimes
-and preserves regular-file on-disk mtimes, so `normalize_newc_mtimes()`
-validates every newc header (including the trailer) and zeroes the mtime field
-before `gzip.compress(..., mtime=0)`. Rebuilds produced identical hashes after
-the boot-manager marker/cmdline change:
-
-`manager-store-init` now carries the marker
+`linux/virt/build_manager_initramfs.py` makes the newc archive deterministic:
+`gen_init_cpio -t 0` only zeroes directory/special-node mtimes and preserves
+regular-file on-disk mtimes, so `normalize_newc_mtimes()` validates every newc
+header (including the trailer) and zeroes the mtime field before XZ
+compression (`crc32` check, 1 MiB dictionary, preset 9e, no BCJ). The
+production manager initramfs is XZ; `manager-store-init` (21,844 bytes, SHA-256
+`b132c64d...`) carries the marker
 `INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next kernel command
 line as `inklab.bootmgr.marker=...`, strips inherited
 `bootmgr.role`/`inklab.bootmgr.marker` tokens, and appends
@@ -194,70 +254,96 @@ line as `inklab.bootmgr.marker=...`, strips inherited
 `INKLAB_BOOTMGR_START` because the full-machine `parse_events()` scans all
 serial lines for uppercase `BOOTMGR_`; the new token avoids spurious
 marker-derived events in the `Kernel command line:` printk while still being
-detected by the kit's capture scans. `linux/virt/bootmgr_store_test.py` passed
-**23/23** with the new marker and stale-token stripping.
+detected by the kit's capture scans. `target-store-init` (9,543 bytes, SHA-256
+`0fa141c4...`) is the target fixture init; `safe_parent()` rejects symlinks and
+non-directories in existing parent components but treats missing components as
+absent, so writes fail when the parent directory is missing. The manager
+`bootmgr.conf` has exactly 15 keys (`STORE_DEV=/dev/mmcblk0p10`,
+`STORE_OFFSET=8192`, `STORE_MOUNT=/mnt/userstore`, `LIMIT=3`,
+`STATE_FILE`, `REQUEST_FILE`, `TARGET_CONFIG`, `P1_DEV=/dev/mmcblk0p1`,
+`P1_BYTES=13631488`, `STOCK_KERNEL_OFFSET=6590464`,
+`STOCK_KERNEL_SIZE=4984144`, `STOCK_KERNEL_SHA256=2840b3c8...`,
+`STOCK_INITRD_OFFSET=11575296`, `STOCK_INITRD_SIZE=1773640`,
+`STOCK_INITRD_SHA256=31938389...`). It rejects old path keys, invalid,
+misaligned, overlapping or out-of-bounds values and `P1_DEV == STORE_DEV`.
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/manager.cpio.gz | 1790746 | 3d5727cc06af52bcfdc76c0166543203495dfa1ba2b85a0716bd202e644dc926 |
-| target/gpl-virt/bootmgr-prod/bootmgr.conf | 460 | 6afeb87f8be88742c5fe5328cb5c61de6f15332503a95b8362cf22907b510f46 |
+| target/gpl-virt/bootmgr-prod/manager.cpio.xz | 1531360 | eb47381ac394386453586f98e5b40e35ae657f3a57493a825b9b6cd57356b86b |
+| target/gpl-virt/bootmgr-prod/bootmgr.conf | 491 | 6f076fbe6ae6e637a0a1d73ce92de4aef8e836865ebf630fce8975c4b02bc1f2 |
 | target/gpl-virt/bootmgr-prod/manager.list | 875 | 0d5b174f84a3823c7aab04051a3459c52abf0898bf1aded31ad004f64aa470b2 |
 
-The production p1 FIT was built with kernel A and that manager initramfs:
+The raw newc manager archive is 2,628,096 bytes, SHA-256
+`c36ff33af6e4cd637eb8be28ba555119d619752982c22407025401a3aded7932`; strict
+XZ decode returns it with zero unused bytes. The production p1 FIT was built
+with kernel A XZ and that manager initramfs:
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/bootmgr.itb | 9660335 | 6b81071349f326f9e620345c2e70f294927361bb7e15c8f235d003e37e8513a6 |
+| target/gpl-virt/bootmgr-prod/bootmgr.itb | 6588843 | e93bf72972166c86867eac35e3efffa0bfbf995512e013b80194b43bcea7b0ad |
 | bootmgr.itb.hashed-nodes | 177 | b72ff2b0b0be177e9c9d52c6155f158956e2e23e44d497a6def959fba83a1c57 |
 | bootmgr-fit.sha256 sidecar | 301 | (records FIT, kernel, ramdisk and stock-fit hashes) |
-| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | d5705b2a7e7be22688c20c799c9f1fbb0942935d137660004c57b28969dd393d |
+| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | 428ca4b7b8d40de9503a5801ca83b5d46c714e821535ac93d261ec584615a7a2 |
 | p1-bootmgr.img.sha256 | 81 | (records the p1 image hash; verified OK) |
 
-`bootmgr-fit.sha256` records kernel `afc00b29...`, ramdisk `3d5727cc...` and
+`bootmgr-fit.sha256` records kernel `b91b014d...`, ramdisk `eb47381a...` and
 stock-fit `e7a242494d6fb271037b98e64bce287a410e279844ef1e01abd9a55c9255bccb`.
-`linux/virt/bootmgr_fit_verify.py` verifies the FIT and returns rc=0 with those
-kernel/ramdisk hashes (the pinned stock FIT itself is not accepted by
-`verify_fit`; `stock_payloads()` yields its kernel `71260c63...` and ramdisk
-`e483de78...`). The p1 image is the built FIT padded/truncated to exactly
-13,631,488 bytes with 3,971,153 zero-padding bytes; `build_p1_image.py` checks
-it against the sidecar hash. The pre-marker production artifacts remain
-archived in `target/gpl-virt/bootmgr-prod-pre-marker/` (`bootmgr.itb`
-`66f0ffa2...`, `manager.cpio.gz` `c2e107b4...`, p1 image `7602bfc4...`) and are
-superseded by the rebuilt files above.
+`linux/virt/bootmgr_fit_verify.py` verifies the FIT and p1 image and returns
+rc=0 with those kernel/ramdisk hashes (the pinned stock FIT itself is not
+accepted by `verify_fit`; `stock_payloads()` yields its kernel `71260c63...`
+and ramdisk `e483de78...`). The p1 image is a self-contained layout: the FIT
+at offset 0, then 4096-aligned payload slices — the stock XZ zImage at
+`STOCK_KERNEL_OFFSET=6,590,464` (4,984,144 bytes) and the stock initrd XZ at
+`STOCK_INITRD_OFFSET=11,575,296` (1,773,640 bytes, SHA-256
+`31938389eb4d4bd06b657676f98e33369a80799496e8529d8c15a39b148a694a`
+pinned as the deterministic XZ of `/tmp/inklab-fit/rd-dev.cpio`, raw 2,778,624
+bytes SHA-256 `e483de78...`), followed by 282,552 bytes of zero slack.
+`build_p1_image.py` converges the tail offsets monotonically, checks the
+sidecar hash and writes the exact 13,631,488-byte image. The earlier LZO/gzip
+production artifacts are archived in `target/gpl-virt/bootmgr-prod-lzo/`
+(`manager.cpio.gz` 1,790,746 `3d5727cc...`, `bootmgr.itb` 9,660,335
+`6b810713...`, `p1-bootmgr.img` `d5705b2a...`) and
+`target/gpl-virt/bootmgr-prod-pre-marker/` (`bootmgr.itb` 9,660,143,
+`manager.cpio.gz` 1,790,554, p1 `7602bfc4...`); both are superseded.
 
-The locked selftest FIT uses the same kernel A and a locked wrapper ramdisk
-(built with the same newc/gzip normalization):
+The locked selftest FIT uses the same kernel A XZ and a locked wrapper ramdisk
+(built with the same newc/XZ normalization, `build_locked_fixture.py`):
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| selftest-locked.itb | 9660427 | 1616a1d1c3e97d63b725c691c74ec11dcc3a8ae1f730bad6a77fdf5b7ce966db |
-| wrapper.cpio | 2625536 | 7151e96d3c1f993b3ded22fde9e82a36c32d429da0ef8397ce1416538d206d70 |
-| wrapper.cpio.gz | 1790840 | b45616bf87410d205055cc47407eb6cf595851b4d27549e6d24c05e518f807a2 |
+| selftest-locked.itb | 6589155 | 5e0685ee431bdd5ce7ba4eefc7b3b5084826188cdc19f989573c8936da387e87 |
+| wrapper.cpio | 2628096 | 4680534084bfc14e82b52ebede3007015b8ce08efc742d2bd60377488e85e3d5 |
+| wrapper.cpio.xz | 1531672 | ca44680aa9a05dcd0070cdad95f693631bffa8319cc768712c64adc10ab9caaa |
+| wrapper.init (wrapper-init) | 121 | d324ffd365f8632171b2957cb9b07af0d6258c8c8f442ed0fa64ae7f3d061b21 |
 | wrapper.list | 958 | 89ba2675f0693927b9dc241e757eb5672fca0c1e12845bfbf03eef5d39473e08 |
 
-`bootmgr_fit_verify.py --locked-wrapper` accepts it (rc=0; the verifier's
-`LOCKED_FILES` pins the updated `real-init` 18,950 bytes / `7e454749...`);
-`SHA256SUMS` in `target/gpl-virt/bootmgr-prod/selftest-locked/` matches the
-rebuilt files. The old direct `qemu-locked.log`/`.err` in that directory
-predate the kernel A rebuild and are superseded by the full-machine harness
-evidence below. Pre-marker locked selftest artifacts remain in
-`target/gpl-virt/bootmgr-prod-pre-marker/selftest-locked/`.
+`bootmgr_fit_verify.py --locked-wrapper` accepts it (rc=0, expected kernel
+`b91b014d...`/ramdisk `ca44680a...`); `SHA256SUMS` in
+`target/gpl-virt/bootmgr-prod/selftest-locked/` matches the rebuilt files. The
+locked FIT is 1,309 bytes below `off_k=6,590,464`, so the full-machine harness
+reuses the same shared tail layout as production when building the locked p1
+image. Historical locked gzip artifacts remain in
+`target/gpl-virt/bootmgr-prod-lzo/` and
+`target/gpl-virt/bootmgr-prod-pre-marker/`.
 
 ### Full-machine QEMU verification
 
 `python3 linux/virt/bootmgr_fullmachine_test.py --keep` passes **8/8
-scenarios** against the rebuilt kernel A FITs, with artifacts in
-`target/gpl-virt/bootmgr-fullmachine-test/run-_iu_nzfn` (812 KB, `SHA256SUMS`).
-The harness verifies both input FITs (`verify_fit`) before QEMU and checks
-events, fault injection, state/request files, temporary files, immutable
-partitions and FIT kernel/ramdisk hashes per run. It covers the unlocked and
-locked profiles: default stock boot, target success (including target-success
-state reset), target failure then safe mode, invalid target fallback, invalid
-request consumption, invalid stock fatal, locked default stock and locked
-target success. Recorded FIT hashes in the run are `6b810713...` (unlocked)
-and `1616a1d1...` (locked); serial logs show the marker propagated to the next
-command line, target role appended last, and no spurious marker-derived
-events. The earlier passing run `run-2ujcla6n` is preserved alongside it.
+scenarios** against the rebuilt XZ kernel A FITs, with artifacts in
+`target/gpl-virt/bootmgr-fullmachine-test/run-_77ibihi` (748 KB with
+`SHA256SUMS`). The harness verifies the p1 image and both input FITs
+(`verify_fit`) before QEMU and checks events, fault injection, state/request
+files, temporary files, immutable partitions and FIT kernel/ramdisk hashes per
+run. It covers the unlocked and locked profiles: default stock boot, target
+success (including target-success state reset), target failure then safe mode,
+invalid target fallback, invalid request consumption, invalid stock fatal,
+locked default stock and locked target success. Recorded FIT hashes in the run
+are `e93bf729...` (unlocked) and `5e0685ee...` (locked); serial logs show the
+marker propagated to the next command line, target role appended last, and no
+spurious marker-derived events. The earlier passing run `run-_iu_nzfn` (and
+older `run-2ujcla6n`) are preserved alongside it. The store/manager suite
+`python3 linux/virt/bootmgr_store_test.py` passes **23/23** (latest
+`target/gpl-virt/bootmgr-store-test/run-tm5ev3yq`, ~1.0 GB).
 
 These are local QEMU results, not physical-device proof. The p1 device was not
 written or accessed.
@@ -319,8 +405,29 @@ the same script with a preprovisioned local image:
 
 ```sh
 cd target/gpl-repro
-sh build.sh baseline > baseline-pass3.log 2>&1
-sh build.sh kernel-a > kernel-a-pass2.log 2>&1
+BUILD_IMAGE=inklab-kernel-gcc113:jammy sh build.sh baseline > baseline-pass3.log 2>&1
+BUILD_IMAGE=inklab-kernel-gcc113:jammy sh build.sh kernel-a > kernel-a-pass2.log 2>&1
+# Production XZ build; optional SEED_OUT_TAR=/work/out.tar reuses a prior build.
+BUILD_IMAGE=inklab-kernel-gcc113:jammy sh build.sh p1-xz > kernel-a-xz.log 2>&1
+```
+
+After `p1-xz`, rebuild the manager/FIT/p1 image and verify:
+
+```sh
+python3 linux/virt/build_manager_initramfs.py
+python3 linux/virt/build_bootmgr_fit.py
+python3 linux/virt/build_p1_image.py
+python3 linux/virt/build_locked_fixture.py
+python3 linux/virt/bootmgr_fit_verify.py \
+  target/gpl-virt/bootmgr-prod/bootmgr.itb \
+  --expected-kernel-sha256 b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e \
+  --expected-ramdisk-sha256 eb47381ac394386453586f98e5b40e35ae657f3a57493a825b9b6cd57356b86b
+python3 linux/virt/bootmgr_fit_verify.py --p1-image \
+  target/gpl-virt/bootmgr-prod/p1-bootmgr.img
+python3 linux/virt/bootmgr_fit_verify.py --locked-wrapper \
+  target/gpl-virt/bootmgr-prod/selftest-locked/selftest-locked.itb \
+  --expected-kernel-sha256 b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e \
+  --expected-ramdisk-sha256 ca44680aa9a05dcd0070cdad95f693631bffa8319cc768712c64adc10ab9caaa
 ```
 
 ## Board comparison and remaining checks
@@ -360,8 +467,8 @@ an AO5 match. No compiled candidate DTB was produced.
 
 | Check | Result |
 |---|---|
-| Local GCC banner, kernel release, zImage and LZO | Done: release `5.15.41-lab126` and required features match; toolchain build string differs (Buildroot GCC 11.3.0 / binutils 2.38 vs vendor GCC 11.3.0 / binutils 2.38.20220708) |
-| config.delta | Done: baseline 12 lines/392 bytes; kernel A 4 lines/56 bytes (`KEXEC_CORE`, `CRASH_CORE`, `ATAGS_PROC` auto-selected) |
+| Local GCC banner, kernel release, zImage and compression | Done: release `5.15.41-lab126` and required features match; toolchain build string differs (Buildroot GCC 11.3.0 / binutils 2.38 vs vendor GCC 11.3.0 / binutils 2.38.20220708). Production artifacts are ARM XZ: kernel A zImage `b91b014d...`, stock XZ wrapper `2840b3c8...` |
+| config.delta | Done: baseline 12 lines/392 bytes; kernel A 4 lines/56 bytes (`KEXEC_CORE`, `CRASH_CORE`, `ATAGS_PROC` auto-selected); XZ vs kernel A 2 lines/37 bytes (`KERNEL_LZO y->n`, `KERNEL_XZ n->y`) |
 | vmlinux section sizes and System.map addresses | Baseline `out.tar` contains `vmlinux`, `System.map`, `Module.symvers`, `.config`, `Image`, `zImage`. Kernel A retained `zImage`, config, banner, patch and logs; its ELF/map were not archived. Stock reference ELF/map still unavailable |
 | Module.symvers CRCs | Baseline `out/Module.symvers` is inside `out.tar`; no stock reference symvers supplied; kernel A built `zImage` only (no modules) |
 | AO5 DTB match | Not established; no compiled candidate DTB; actual device DTB unverified |

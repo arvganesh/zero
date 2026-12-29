@@ -222,41 +222,54 @@ anti-rollback-version=2). The unrepointed control fails with
 anti-rollback 3 > image 2) aborts before any marker. Anti-rollback is never
 lowered or changed: the config keeps `anti-rollback-version=2`.
 
-**Part A status (updated 2026-12-28).** The boot-manager design, store-backed
-production scripts, kernel A build, kernel-A FIT and full-machine QEMU suite
-are complete locally:
+**Part A status (updated 2026-12-29).** The boot-manager design, store-backed
+production scripts, XZ kernel A build, XZ kernel-A FIT/p1 layout and
+full-machine QEMU suite are complete locally:
 
 * Kernel A (`CONFIG_KEXEC=y` from the 5.20.3.0.1 public source, 4-line/56-byte
-  config delta, mrdump `crash_setup_regs` guard) built and verified; see
-  [kernel-repro.md](kernel-repro.md). Its zImage hash is `afc00b29...`.
-* Production p1 FIT `bootmgr.itb` (kernel A + deterministic manager.cpio.gz)
-  hashes `6b810713...` with sidecar kernel/ramdisk/stock-fit hashes; the locked
-  selftest FIT hashes `1616a1d1...`. Both pass `bootmgr_fit_verify.py` (locked
-  with `--locked-wrapper`). The p1 candidate image is the FIT zero-padded to
-  13,631,488 bytes and hashes `d5705b2a...`; `build_p1_image.py` and the
-  sidecar verify it. The manager carries the marker
+  config delta, mrdump `crash_setup_regs` guard) built and verified in the
+  production ARM XZ form: `target/gpl-repro/kernel-a-xz/zImage` hashes
+  `b91b014d...`, config delta vs baseline `2f5c1ae1...`, XZ vs LZO delta 2
+  lines/37 bytes `ddba7666...` (`KERNEL_LZO y->n`, `KERNEL_XZ n->y`). The
+  rebuilt stock XZ wrapper (`target/gpl-repro/stock-xz/zImage`) hashes
+  `2840b3c8...` and decodes byte-identically to the pinned stock Image
+  `60238321...`; see [kernel-repro.md](kernel-repro.md). The earlier LZO kernel
+  A (`afc00b29...`) is preserved as historical.
+* Production p1 FIT `bootmgr.itb` (kernel A XZ + deterministic
+  `manager.cpio.xz`, XZ crc32/dict 1 MiB/preset 9e) hashes `e93bf729...` with
+  sidecar kernel `b91b014d...`/ramdisk `eb47381a...`/stock-fit
+  `e7a24249...`; `bootmgr.conf` hashes `6f076fbe...` (491 bytes, exactly 15
+  keys). The self-contained p1 candidate image (FIT at 0, stock XZ zImage at
+  `6,590,464`, stock initrd XZ at `11,575,296`, 282,552 bytes zero slack) is
+  13,631,488 bytes and hashes `428ca4b7...`; `build_p1_image.py`,
+  `bootmgr_fit_verify.py` and the sidecar verify it. The locked selftest FIT
+  hashes `5e0685ee...` (wrapper XZ `ca44680a...`, raw archive `46805340...`;
+  1,309 bytes below `off_k`). Both FITs pass `bootmgr_fit_verify.py` (locked
+  with `--locked-wrapper`). The manager carries the marker
   `INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next command line
   as `inklab.bootmgr.marker=...`, strips inherited role/marker tokens and
   appends `bootmgr.role=target` last only for target boots. This marker avoids
   spurious parser events from the earlier `INKLAB_BOOTMGR_START` token.
-* The full-machine harness passes **8/8 scenarios** (`target/gpl-virt/bootmgr-fullmachine-test/run-_iu_nzfn`),
-  covering the unlocked and locked production profiles, default stock boot,
-  target success with state reset, target fail-then-safe-mode, invalid
-  target/request consumption and invalid stock handling. The repointed FIT is
-  accepted by both QEMU verification profiles, the active payload hashes
-  (`6b810713...` unlocked, `1616a1d1...` locked) are checked before QEMU, and
-  serial logs show clean marker propagation without spurious events. The
-  earlier run `run-2ujcla6n` and pre-marker artifacts are preserved.
+* The full-machine harness passes **8/8 scenarios**
+  (`target/gpl-virt/bootmgr-fullmachine-test/run-_77ibihi`, 748 KB), covering
+  the unlocked and locked production profiles, default stock boot, target
+  success with state reset, target fail-then-safe-mode, invalid target/request
+  consumption and invalid stock handling. The p1 image and both FITs are
+  verified before QEMU, the active payload hashes (`e93bf729...` unlocked,
+  `5e0685ee...` locked) are checked, and serial logs show clean marker
+  propagation without spurious events. The store/manager suite passes
+  **23/23** (`target/gpl-virt/bootmgr-store-test/run-tm5ev3yq`). Earlier runs
+  and pre-marker/LZO artifacts are preserved.
 * The offline `agent-workspace/p1-astra-kit/bootmgr-kit/` variant pins the new
-  p1 image and marker (`WRAP_SHA` `d5705b2a...`, phase script hashes
-  `8bec2c34...`/`87d05adc...`, rebuilt `inklab_p1_mtp` `d5de134c...`). Its
-  `SHA256SUMS`, shell syntax checks, `test_storage.py` and `test_offline.py`
-  passed locally, and private local stage fixtures under the temp `p1-kits/`
-  area were verified against every kit pin and image size without any device,
+  p1 image and marker (`WRAP_SHA` `428ca4b7...`, phase script hashes
+  `a3a9e6fe...`/`9d7bc3cb...`, helper source `d35c4e30...`, rebuilt
+  `inklab_p1_mtp` `ed6607d1...`). Its `SHA256SUMS`, shell syntax checks,
+  `test_storage.py` and `test_offline.py` passed locally without any device,
   MTP, USB or production-CLI action. The kit keeps the legacy "wrapper"
   protocol names for minimal diff, documented in its README.
 
-Installation to the device is **not yet authorized or safe**. Open items:
+Installation to the device is **not yet authorized or safe**. Residual risks
+and open items (go/no-go checklist):
 
 1. **Physical recovery unproven.** A bad kernel A/initramfs before `/init`
    leaves only external recovery; CheckRestore depends on a recognized p1 and
@@ -269,7 +282,8 @@ Installation to the device is **not yet authorized or safe**. Open items:
    source (see [kernel-parity-investigation.md](kernel-parity-investigation.md));
    Part A's manager does not run those drivers and hands off to the stock
    kernel, so this is a constrained risk accepted for Part A, not for running
-   stock userspace on kernel A.
+   stock userspace on kernel A. The 4-line KEXEC delta and mrdump fix were
+   reviewed; exact stock build parity remains out of scope.
 3. **Device-side userstore/trigger path unvalidated.** Stock payloads, state
    and trigger use non-p1 storage under `/mnt/userstore` (ext4 at loop0 offset
    8,192 on p10; `/mnt/us` is fused/encrypted and unsuitable for raw payloads).
@@ -279,9 +293,18 @@ Installation to the device is **not yet authorized or safe**. Open items:
 4. **Target-success state reset contract.** The prototype `target-store-init`
    clears `/inklab/bootmgr.state` after a target boot; the real target
    OS/initramfs must implement that contract for the production device.
-5. **Unverified hardware details.** Physical timer/watchdog handoff for kexec
-   and short-session power/thermal behavior on retail PW7 have not been
+5. **Unverified hardware details.** Physical watchdog handoff/expiry, timer
+   behavior for kexec, short-session power/thermal behavior, unknown stock
+   cmdline token (`inklab.bootmgr.marker=...`) tolerance by retail Amazon init,
+   and kit device-side shell/hardware compatibility on retail PW7 have not been
    exercised.
+6. **Local-only verification.** The XZ build is verified by local QEMU and
+   hashes; a full clean `build.sh p1-xz` end-to-end rerun (with the integrated
+   targeted wrapper relink) has not yet been repeated, and no hardware
+   evidence exists for `/mnt/userstore` root paths (`edata/...`).
 
-No p1 write should happen until those items are closed, the owner reviews the
-risk/action list, and the owner gives an explicit go/no-go.
+Owner go/no-go is required before any p1 write; do not change manager paths to
+`edata/...` or flash without explicit confirmation and device-path validation.
+If approved, the only authorized device write path is the reviewed kit scripts
+writing p1; no boot-area 0/1, U-Boot, TEE, preloader, GPT, p8, anti-rollback
+or automatic reboot actions.
