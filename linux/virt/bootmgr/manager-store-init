@@ -103,20 +103,37 @@ safe_parent() {
     return 0
 }
 
+# Return 0 for a safe single-link regular file, 1 for unsafe/absent/not a
+# regular file, and 2 when the metadata lookup itself failed.
 regular() {
-    safe_parent "$1" && [ ! -L "$1" ] && [ -f "$1" ] &&
-        [ "$(stat -c %h "$1")" = 1 ]
+    local links
+    safe_parent "$1" || return 1
+    [ ! -L "$1" ] || return 1
+    [ -e "$1" ] || return 1
+    links=$(stat -c %h "$1" 2>/dev/null) || return 2
+    [ "$links" = 1 ] || return 1
+    [ -f "$1" ]
 }
 
 # ash read silently drops NUL bytes and can discard a trailing IFS separator.
+# Return 1 for malformed/unsafe content and 2 when reading failed.
 valid_records() {
-    local size
-    regular "$1" || return 1
-    size=$(stat -c %s "$1") || return 1
+    local size tmp_size rc
+    regular "$1"
+    rc=$?
+    [ "$rc" -eq 0 ] || return "$rc"
+    size=$(stat -c %s "$1") || return 2
     [ "$size" -le 16384 ] || return 1
-    tr -d '\000' < "$1" > /tmp/records || return 1
-    [ "$(stat -c %s /tmp/records)" = "$size" ] || return 1
+    tr -d '\000' < "$1" > /tmp/records || return 2
+    tmp_size=$(stat -c %s /tmp/records) || return 2
+    [ "$tmp_size" = "$size" ] || return 1
     awk -F= 'NF != 2 || !$1 || !length($2) || seen[$1]++ {exit 1}' /tmp/records
+    rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
 }
 
 fatal() {
@@ -259,12 +276,14 @@ store_open_rw() {
 }
 
 read_state() {
-    local magic="" s_mode="" s_attempts="" bad=0 k v
+    local magic="" s_mode="" s_attempts="" bad=0 k v rc
     local file="$STORE_MOUNT/$STATE_FILE"
     mode=normal; attempts=0; state_source=default
     safe_parent "$file" || return 1
     if [ ! -L "$file" ] && [ ! -e "$file" ]; then return 0; fi
-    valid_records "$file" || return 1
+    valid_records "$file"
+    rc=$?
+    [ "$rc" -eq 0 ] || return "$rc"
     while IFS='=' read -r k v || [ -n "$k" ]; do
         case "$k" in
             magic)
@@ -295,20 +314,26 @@ read_state() {
 }
 
 read_request() {
-    local size val
+    local size val rc
     local file="$STORE_MOUNT/$REQUEST_FILE"
     request=none
     if ! safe_parent "$file" || [ -L "$file" ]; then
         request=invalid
-    elif regular "$file"; then
-        size=$(stat -c %s "$file" 2>/dev/null) || return 1
-        if [ "$size" -eq 6 ]; then
-            val=$(cat "$file" 2>/dev/null) || return 1
-            if [ "$val" = target ]; then request=target; else request=invalid; fi
-        else
-            request=invalid
-        fi
-    elif [ -e "$file" ]; then
+        return 0
+    fi
+    if [ ! -e "$file" ]; then return 0; fi
+    regular "$file"
+    rc=$?
+    if [ "$rc" -eq 2 ]; then return 1; fi
+    if [ "$rc" -ne 0 ]; then
+        request=invalid
+        return 0
+    fi
+    size=$(stat -c %s "$file" 2>/dev/null) || return 1
+    if [ "$size" -eq 6 ]; then
+        val=$(cat "$file" 2>/dev/null) || return 1
+        if [ "$val" = target ]; then request=target; else request=invalid; fi
+    else
         request=invalid
     fi
     return 0
@@ -365,9 +390,19 @@ record_digest() {
 }
 
 read_decision_records() {
-    local state_sum request_sum
+    local state_sum request_sum rc
     records=""
-    if ! read_state; then
+    read_state
+    rc=$?
+    if [ "$rc" -eq 2 ]; then
+        # An I/O failure while reading state must not authorize a mutation.
+        mode=safe
+        attempts=0
+        state_source=invalid
+        request=none
+        return 0
+    fi
+    if [ "$rc" -ne 0 ]; then
         mode=safe
         state_source=invalid
     fi

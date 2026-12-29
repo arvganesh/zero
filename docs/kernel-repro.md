@@ -253,8 +253,8 @@ a stdlib `write_newc()` writer (zeroed mtime fields including the trailer,
 strict 4-byte padding and a 512-byte-padded trailer) instead of external
 `gen_init_cpio`, then compresses with XZ (`crc32` check, 1 MiB dictionary,
 preset 9e, no BCJ); `normalize_newc_mtimes()` remains as the strict validator.
-The production manager initramfs is XZ; `manager-store-init` (23,261 bytes,
-SHA-256 `c899c974...`) carries the marker
+The production manager initramfs is XZ; `manager-store-init` (24,150 bytes,
+SHA-256 `3c8d45c6...`) carries the marker
 `INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next kernel command
 line as `inklab.bootmgr.marker=...`, strips inherited
 `bootmgr.role`/`inklab.bootmgr.marker` tokens, and appends
@@ -281,24 +281,24 @@ misaligned, overlapping or out-of-bounds values and `P1_DEV == STORE_DEV`.
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/manager.cpio.xz | 1531836 | 0c9ff1a3b721240b26e08df3318daed83acdc0765d9ff19c3fb9caba42280baa |
+| target/gpl-virt/bootmgr-prod/manager.cpio.xz | 1531140 | 5b1ec659c89b405ced5b530365065b6708af9fac1ffa98e71b4a3c56caad1b3f |
 | target/gpl-virt/bootmgr-prod/bootmgr.conf | 491 | 6f076fbe6ae6e637a0a1d73ce92de4aef8e836865ebf630fce8975c4b02bc1f2 |
 | target/gpl-virt/bootmgr-prod/manager.list | 875 | 0d5b174f84a3823c7aab04051a3459c52abf0898bf1aded31ad004f64aa470b2 |
 
-The raw newc manager archive is 2,629,632 bytes, SHA-256
-`74f543bffe95f39e76c686f3c596fc7dc509048816f29e85f9e645120e2e327c`; strict
+The raw newc manager archive is 2,630,656 bytes, SHA-256
+`c46da9296d40aa3833baef766ce0c70568faf558778e71e02825a7caed5e5420`; strict
 XZ decode returns it with zero unused bytes. The production p1 FIT was built
 with kernel A XZ and that manager initramfs:
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/bootmgr.itb | 6589319 | 7586e6c062a27cd81bdb08659ce81fe0ca98d9b815113427194a45c44828b3ed |
+| target/gpl-virt/bootmgr-prod/bootmgr.itb | 6588623 | 4353c8654413bb72ec4e96da813d4ffc3b3d0b9e0aeeec85921466dc9a6643d2 |
 | bootmgr.itb.hashed-nodes | 177 | b72ff2b0b0be177e9c9d52c6155f158956e2e23e44d497a6def959fba83a1c57 |
 | bootmgr-fit.sha256 sidecar | 301 | (records FIT, kernel, ramdisk and stock-fit hashes) |
-| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | 008dcc3b78e9e13f319b0f1441a932443196dc0d180c7bee522e1676697b346a |
+| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | 937b3a3a7ab1176b508caed45016e358ad729533e15fbb02cfef4efaac523e53 |
 | p1-bootmgr.img.sha256 | 81 | (records the p1 image hash; verified OK) |
 
-`bootmgr-fit.sha256` records kernel `b91b014d...`, ramdisk `0c9ff1a3...` and
+`bootmgr-fit.sha256` records kernel `b91b014d...`, ramdisk `5b1ec659...` and
 stock-fit `e7a242494d6fb271037b98e64bce287a410e279844ef1e01abd9a55c9255bccb`.
 `linux/virt/bootmgr_fit_verify.py` verifies the FIT and p1 image and returns
 rc=0 with those kernel/ramdisk hashes (the pinned stock FIT itself is not
@@ -323,16 +323,16 @@ The locked selftest FIT uses the same kernel A XZ and a locked wrapper ramdisk
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| selftest-locked.itb | 6589491 | 670c0a670df9bf09ca4a90e0aed18fb082e9872cfcec598475df54569cf3746c |
-| wrapper.cpio | 2629632 | cea98f9974382e2cfdf7824349d3b844d277471c832782de384ca04bfc40f782 |
-| wrapper.cpio.xz | 1532008 | 38c5e50086444c9d70cfd10810b0f9346dfc310b53d304fd8fd038dda4de55f0 |
+| selftest-locked.itb | 6589307 | 69bb700d45a1961627994f00e508f76d596e8d06a6d31bad783fd527a55036f8 |
+| wrapper.cpio | 2630656 | 4b13a225b5b799918e196bf6c3e0410e2584a8b60f29a41fa77ae34c3c317dee |
+| wrapper.cpio.xz | 1531824 | 4122d0466de3e36acc919f58a5b8c5dc5140b93f8e57811868a2b5875aabe308 |
 | wrapper.init (wrapper-init) | 121 | d324ffd365f8632171b2957cb9b07af0d6258c8c8f442ed0fa64ae7f3d061b21 |
 | wrapper.list | 958 | 89ba2675f0693927b9dc241e757eb5672fca0c1e12845bfbf03eef5d39473e08 |
 
 `bootmgr_fit_verify.py --locked-wrapper` accepts it (rc=0, expected kernel
-`b91b014d...`/ramdisk `38c5e500...`); `SHA256SUMS` in
+`b91b014d...`/ramdisk `4122d046...`); `SHA256SUMS` in
 `target/gpl-virt/bootmgr-prod/selftest-locked/` matches the rebuilt files. The
-locked FIT is 973 bytes below `off_k=6,590,464`, so the full-machine harness
+locked FIT is 1,157 bytes below `off_k=6,590,464`, so the full-machine harness
 reuses the same shared tail layout as production when building the locked p1
 image. Historical locked gzip artifacts remain in
 `target/gpl-virt/bootmgr-prod-lzo/` and
@@ -342,7 +342,7 @@ image. Historical locked gzip artifacts remain in
 
 `python3 linux/virt/bootmgr_fullmachine_test.py --keep` passes **8/8
 scenarios** against the rebuilt XZ kernel A FITs, with artifacts in
-`target/gpl-virt/bootmgr-fullmachine-test/run-nu43v8x7` (812 KB with
+`target/gpl-virt/bootmgr-fullmachine-test/run-3i0qma82` (808 KB with
 `SHA256SUMS`). The harness verifies the p1 image and both input FITs
 (`verify_fit`) before QEMU and checks events, fault injection, state/request
 files, temporary files, immutable partitions and FIT kernel/ramdisk hashes per
@@ -350,12 +350,12 @@ run. It covers the unlocked and locked profiles: default stock boot, target
 success (including target-success state reset), target failure then safe mode,
 invalid target fallback, invalid request consumption, invalid stock fatal,
 locked default stock and locked target success. Recorded FIT hashes in the run
-are `7586e6c0...` (unlocked) and `670c0a67...` (locked); serial logs show the
+are `4353c865...` (unlocked) and `69bb700d...` (locked); serial logs show the
 marker propagated to the next command line, target role appended last, and no
 spurious marker-derived events. The earlier passing run `run-_iu_nzfn` (and
 older `run-2ujcla6n`) are preserved alongside it. The store/manager suite
 `python3 linux/virt/bootmgr_store_test.py` passes **25/25** (latest
-`target/gpl-virt/bootmgr-store-test/run-895fgngu`, ~1.9 GB), including
+`target/gpl-virt/bootmgr-store-test/run-3lu77ab3`, ~1.1 GB), including
 invalid mount and payload-alias rejection plus p1 layout validation.
 
 These are local QEMU results, not physical-device proof. The p1 device was not
@@ -434,13 +434,13 @@ python3 linux/virt/build_locked_fixture.py
 python3 linux/virt/bootmgr_fit_verify.py \
   target/gpl-virt/bootmgr-prod/bootmgr.itb \
   --expected-kernel-sha256 b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e \
-  --expected-ramdisk-sha256 0c9ff1a3b721240b26e08df3318daed83acdc0765d9ff19c3fb9caba42280baa
+  --expected-ramdisk-sha256 5b1ec659c89b405ced5b530365065b6708af9fac1ffa98e71b4a3c56caad1b3f
 python3 linux/virt/bootmgr_fit_verify.py --p1-image \
   target/gpl-virt/bootmgr-prod/p1-bootmgr.img
 python3 linux/virt/bootmgr_fit_verify.py --locked-wrapper \
   target/gpl-virt/bootmgr-prod/selftest-locked/selftest-locked.itb \
   --expected-kernel-sha256 b91b014d936b6acdb0af77807107ccc3748b9f7624ed5c978c4dbaf9df67357e \
-  --expected-ramdisk-sha256 38c5e50086444c9d70cfd10810b0f9346dfc310b53d304fd8fd038dda4de55f0
+  --expected-ramdisk-sha256 4122d0466de3e36acc919f58a5b8c5dc5140b93f8e57811868a2b5875aabe308
 ```
 
 ## Board comparison and remaining checks

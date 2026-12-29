@@ -840,7 +840,17 @@ def check_replay():
         STORE_MOUNT="$PWD/ro" STATE_FILE=state REQUEST_FILE=request limit=3
         stat() {
             case "$2" in
-                %h) echo 1 ;;
+                %h)
+                    case "${FAULT_STAT:-none}" in
+                        request-both) case "$3" in */request) return 1 ;; esac ;;
+                        request-ro) case "$3" in */ro/request) return 1 ;; esac ;;
+                        request-rw) case "$3" in */rw/request) return 1 ;; esac ;;
+                        state-both) case "$3" in */state) return 1 ;; esac ;;
+                        state-ro) case "$3" in */ro/state) return 1 ;; esac ;;
+                        state-rw) case "$3" in */rw/state) return 1 ;; esac ;;
+                    esac
+                    echo 1
+                    ;;
                 %s) wc -c < "$3" | tr -d ' ' ;;
             esac
         }
@@ -851,6 +861,16 @@ def check_replay():
                 rw) case "$1" in */rw/request) return 1 ;; esac ;;
             esac
             command cat "$@"
+        }
+        tr() {
+            if [ "$1" = -d ] && [ "$2" = '\\000' ]; then
+                case "${FAULT_TR:-none}" in
+                    both) return 1 ;;
+                    ro) case "$STORE_MOUNT" in */ro) return 1 ;; esac ;;
+                    rw) case "$STORE_MOUNT" in */rw) return 1 ;; esac ;;
+                esac
+            fi
+            command tr "$@"
         }
         store_open() { [ "$1" = rw ] || exit 2; STORE_MOUNT="$PWD/rw"; }
         store_close() { return 0; }
@@ -896,6 +916,29 @@ def check_replay():
                 ["sh", "-uc", harness], cwd=tmp, text=True, env=env)
             if expected not in output.splitlines() or "state_source=disk" not in output:
                 raise ValueError(f"unexpected request read fault decision: {output}")
+    # I/O and metadata lookup failures on state/request must never become
+    # malformed content that authorizes consume_request or write_state.
+    for env_name, fault, expected in (
+            ("FAULT_TR", "both", "stock safe_mode"),
+            ("FAULT_TR", "rw", "stock records_changed_or_unreadable"),
+            ("FAULT_STAT", "state-both", "stock safe_mode"),
+            ("FAULT_STAT", "state-rw", "stock records_changed_or_unreadable"),
+            ("FAULT_STAT", "request-both", "stock no_request"),
+            ("FAULT_STAT", "request-rw", "stock records_changed_or_unreadable")):
+        with tempfile.TemporaryDirectory() as tmp:
+            for view in ("ro", "rw"):
+                root = Path(tmp) / view
+                root.mkdir()
+                (root / "state").write_bytes(reset)
+                (root / "request").write_bytes(b"target")
+            env = dict(os.environ)
+            env[env_name] = fault
+            output = subprocess.check_output(
+                ["sh", "-uc", harness], cwd=tmp, text=True, env=env)
+            if (expected not in output.splitlines() or
+                    "prepare_target" in output):
+                raise ValueError(
+                    f"unexpected {env_name}={fault} decision: {output}")
 
 
 def main():
