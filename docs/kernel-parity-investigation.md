@@ -2,10 +2,12 @@
 
 Amaro/AO5 · 5.20.3.0.2 build 5005950001 (ticket identification) · Linux 5.15.41-lab126
 
-**Decision.** Keep the manager and full-OS acceptance tests separate. Both archived kernels contain executable symbols for all three enabled features dropped by normalization. No evidence here establishes that AO5 probes all three.
+**Update (2026-12-28).** The baseline and kernel A were rebuilt locally and tested in full-machine QEMU (8/8 scenarios, both unlocked and locked profiles). Kernel A adds only `CONFIG_KEXEC=y` plus its auto-selected symbols (4 lines / 56 bytes) and an mrdump `crash_setup_regs` guard. It still carries the baseline config gap (missing vendor `BATTERY_INFO` and both `POGO_PIN_DOCK` definitions) because those symbols are absent from the public source. Part A manager handoff is locally validated; full stock OS on the rebuilt kernel remains on hold pending the P0/P1 items below. Build hashes and QEMU evidence are in [kernel-repro.md](kernel-repro.md).
 
-* **A — p1 manager handing off to the stock kernel.** Low direct dependency risk. The proposed initramfs needs MMC, loop, ext4, tmpfs and kexec. It runs no stock battery or dock jobs. After handoff the stock kernel supplies its own drivers. Still verify storage, handoff and power stability independently. This assumes a short manager session without dock-dependent power or charging policy.
-* **B — stock userspace staying on the rebuilt kernel.** Hold for interface checks and an independently verified fallback. Battery identity, cycle accounting and dock events are at risk. Loss of percentage or charging is possible if the underlying power driver or its dependencies differ. The evidence does not establish that removing BATTERY_INFO alone disables charging. Startup waits for battery and touch events. No direct dock startup gate was found.
+**Decision.** Keep the manager and full-OS acceptance tests separate. Both archived kernels contain executable symbols for all three enabled features dropped by normalization, and the local kernel A lacks them (see metrics below). No evidence here establishes that AO5 probes all three.
+
+* **A — p1 manager handing off to the stock kernel.** Low direct dependency risk and locally tested in QEMU. The initramfs needs MMC, loop, ext4, tmpfs and kexec; the full-machine harness passed all 8 scenarios against kernel A. It runs no stock battery or dock jobs. After handoff the stock kernel supplies its own drivers. Still verify storage, handoff, short-session power/thermal stability and physical recovery independently; a bad kernel A before `/init` leaves only external recovery, which is unproven. This assumes a short manager session without dock-dependent power or charging policy.
+* **B — stock userspace staying on the rebuilt kernel.** Hold for interface checks and an independently verified fallback. Kernel A's printable runs for `battery_info` are 3 vs 14 in stock/dev and `pogo` is 0 vs 113, reflecting the missing vendor definitions. Battery identity, cycle accounting and dock events are at risk. Loss of percentage or charging is possible if the underlying power driver or its dependencies differ. The evidence does not establish that removing BATTERY_INFO alone disables charging. Startup waits for battery and touch events. No direct dock startup gate was found.
 
 ## What was compared
 
@@ -13,25 +15,28 @@ Read-only local analysis. No builds, hardware operations or execution of archive
 
 The ticket reports 12 diffconfig lines and a previous full Kconfig search. I did not rerun normalization. Three enabled options disappear, four disabled options disappear, three compiler/assembler/linker metadata fields change and two hidden CC_CAN_LINK probes appear. The latter five warrant toolchain tracking separately from driver coverage. Embedded config lines 2723, 2726–27 confirm BATTERY_INFO and both POGO_PIN_DOCK versions enabled. Lines 2301, 2912 and 3395–96 disable TOUCHSCREEN_GOODIX_BRL, THERMAL_UNSUPPORT_THROTTLE_CONTROL, LEDS_AW997x3 and LEDS_AMZN_BL.
 
-Both 7,801,896-byte zImages yielded **20,351,356-byte flat ARM Images** via LZO. No stock ELF vmlinux or section table was recovered. Verified SHA-256 prefixes follow, with full hashes in the reproduction notes.
+Both archived 7,801,896-byte zImages yielded **20,351,356-byte flat ARM Images** via LZO. No stock ELF vmlinux or section table was recovered. The local kernel A zImage is 7,790,824 bytes and yields a 20,348,540-byte Image (2,816 bytes smaller) from the same offset-17,544 LZO stream, with the 4-line/56-byte `KEXEC` config delta and the Buildroot GCC 11.3.0 / binutils 2.38 toolchain. Verified SHA-256 prefixes follow, with full hashes in the reproduction notes.
 
-| Archive | zImage | Image | Embedded config (157,792 bytes) |
+| Image | zImage | Decompressed Image | Embedded config |
 |---|---|---|---|
-| dev, current reference | 71260c63882d | 602383217aad | f38dbf183d6e |
-| stock, older OTA | 359297381697 | 32f5c355c3b2 | f38dbf183d6e |
+| dev, current reference | 71260c63882d | 602383217aad | f38dbf183d6e (157,792 bytes) |
+| stock, older OTA | 359297381697 | 32f5c355c3b2 | f38dbf183d6e (157,792 bytes) |
+| local kernel A | afc00b29930a | b1f6bc90b388 | 448f876ab5ef (157,673 bytes, matches config.generated) |
 
-Each Image yielded 42,669 kallsyms names in identical order (newline-joined SHA-256 `5e9dbb2a53758e2fca498272fcef2dbfff29b0faf0848f58af06f3b04d41b7b9`). This does not establish identical instructions. Counts below are per Image, case-insensitive substring matches, including repeats. Categories overlap.
+Each archived Image yielded 42,669 kallsyms names in identical order (newline-joined SHA-256 `5e9dbb2a53758e2fca498272fcef2dbfff29b0faf0848f58af06f3b04d41b7b9`). This does not establish identical instructions. Counts below are per Image, case-insensitive substring matches on printable runs, including repeats. Categories overlap. Kernel A's kallsyms names were not separately extracted; only its printable runs are compared here. Symbol-name evidence columns apply to stock/dev where noted.
 
-| Pattern | Printable runs | Symbol names | Evidence |
-|---|---:|---:|---|
-| battery_info | 14 | 13 | battery_info_probe, read_nvmem_battery_info, write_nvmem_battery_info |
-| pogo | 113 | 27 | pogo_dock_v1_probe, pogo_dock_v2_probe, both corresponding driver_init functions |
-| dock | 58 | 14 | Includes unrelated dell_dock_mixer_init |
-| charger | 55 | 14 | bd71827_charger_get_property, charger_hal_init |
-| gauge | 6 | 2 | bd71827_sysfs_show_gauge and set_gauge |
-| backlight | 51 | 26 | fp996x_backlight_init, consistent with BACKLIGHT_FP996x=y |
-| thermal | 663 | 232 | gadc_thermal_probe, mtkthermal_init |
-| goodix, aw997, amzn_bl or throttle_control | 0 | 0 | No positive evidence for the four disabled options |
+| Pattern | Kernel A runs | stock/dev runs | Symbol names (stock/dev) | Evidence |
+|---|---:|---:|---:|---|
+| battery_info | 3 | 14 | 13 | battery_info_probe, read_nvmem_battery_info, write_nvmem_battery_info |
+| pogo | 0 | 113 | 27 | pogo_dock_v1_probe, pogo_dock_v2_probe, both corresponding driver_init functions |
+| dock | 13 | 58 | 14 | Includes unrelated dell_dock_mixer_init |
+| charger | 55 | 55 | 14 | bd71827_charger_get_property, charger_hal_init |
+| gauge | 6 | 6 | 2 | bd71827_sysfs_show_gauge and set_gauge |
+| backlight | 51 | 51 | 26 | fp996x_backlight_init, consistent with BACKLIGHT_FP996x=y |
+| thermal | 661 | 663 | 232 | gadc_thermal_probe, mtkthermal_init |
+| goodix, aw997, amzn_bl or throttle_control | 0 | 0 | 0 | No positive evidence for the four disabled options |
+
+Kernel A also shows 14 printable runs containing `kexec` (case-insensitive) versus 2 in stock/dev, and zero `crash_setup_regs` runs in all three. `BATTERY_INFO`, `POGO_PIN_DOCK_V1` and `POGO_PIN_DOCK_V2` are the three stock-`y` symbols dropped by `olddefconfig` because their definitions are absent from the public source; four other dropped symbols were already `n`. Toolchain metadata (`AS_VERSION`, `LD_VERSION`, `CC_VERSION_TEXT`) and `CC_CAN_LINK`/`CC_CAN_LINK_STATIC` probe entries account for the rest of the 12-line baseline delta. Charger, gauge, backlight and thermal counts are equal or near-equal, but that does not prove runtime binding parity.
 
 The dev Image names `drivers/power/supply/battery_info.c` and `drivers/power/supply/pogo/pogo_v2/pogo_dock_v2.c`. Look for `amazon,pogo-dock`, `amazon,pogo-dock-v2`, `pogo,id-gpios` and `pogo,fault-gpios` in archived board descriptions. A diagnostic mentions defaulting cycle count to zero when battery_info_psy is missing. Another mentions POGO notifier registration failure. These are possible paths, not observed errors. Neither image yielded __initcall names. KALLSYMS_ALL is off (config lines 227–29). Driver init functions alone cannot prove initcall order, successful binding or module availability.
 
@@ -122,10 +127,15 @@ PY
 
 ## Priorities and acceptance evidence
 
-1. **P0 · OS integration owner.** Obtain the complete matching offline rootfs, module inventory, board description and archived startup logs. Resolve KDB keys to values and check whether the helper actually sees its expected filenames and units. Identify enabled compatible nodes and consumers of battery identity, dock events and charging state. Require a trace from driver to node to job for battery_ready and loaded_touch. With a complete archive and SquashFS tools, use the read-only checks below.
-2. **P0 · Kernel owner.** In separate future build directories follow kernel-repro.md lines 176–180 for baseline and A. Save normalized configs, build logs, unstripped ELF, System.map, modules and Image for each. Explain all y/m changes including KEXEC_CORE. Compare the two builds with each other and the dev names and printable strings above. Check power callbacks, initcall membership, module vermagic and symbol versions. Compare ELF text/data sizes between builds. Stock section sizes and exact initcall placement need a matching map or ELF. Raw byte or size differences alone cannot isolate driver changes.
-3. **P1 · Astra/vendor liaison.** Request build 5005950001 source, patches, compiler revision, Kconfig and Makefile wiring, board selection, module list and map. Ask which AO5 variants bind each dock, who exports battery_info and whether cycle accounting, charging limits or powerd require it. Confirm whether GT9895 ships separately.
-4. **P1 · Validation owner, separately authorized only.** Prefer archived observations. If later permitted, compare a read-only stock /proc/config.gz hash, /proc/modules, bound drivers, power_supply attribute names, thermal zones and startup logs. Before any full-OS trial require a known working stock fallback and independently verified recovery procedure. Stop on absent or implausible power/temperature readings, lost charge detection, stalled events, daemon respawns or unusable input. Check dock events separately where applicable. No trial, reboot or device write is part of this investigation.
+Status as of 2026-12-28:
+
+1. **P0 · OS integration owner (open).** Obtain the complete matching offline rootfs, module inventory, board description and archived startup logs. Resolve KDB keys to values and check whether the helper actually sees its expected filenames and units. Identify enabled compatible nodes and consumers of battery identity, dock events and charging state. Require a trace from driver to node to job for battery_ready and loaded_touch. With a complete archive and SquashFS tools, use the read-only checks below.
+2. **P0 · Kernel owner (baseline and A builds done; runtime parity open).** Baseline and kernel A are built and hashed in `target/gpl-repro/` and `target/gpl-repro/kernel-a/` (see [kernel-repro.md](kernel-repro.md)). Baseline config delta is 12 lines/392 bytes; kernel A adds only `KEXEC y` plus `ATAGS_PROC`, `CRASH_CORE`, `KEXEC_CORE` (4 lines/56 bytes). `out.tar` keeps baseline `vmlinux`, `System.map`, `Module.symvers`, `.config`, `Image` and `zImage`; kernel A kept `zImage`, config, banner, patch and logs. Remaining if full-OS parity is pursued: archive kernel A `vmlinux`/`System.map`/`Module.symvers`, inspect power callbacks and initcalls, compare ELF text/data sizes and module vermagic/CRCs, and test stock userspace only after the separate acceptance work below. Raw byte or size differences alone cannot isolate driver changes.
+3. **P1 · Astra/vendor liaison (open).** Request build 5005950001 source, patches, compiler revision, Kconfig and Makefile wiring, board selection, module list and map. Ask which AO5 variants bind each dock, who exports battery_info and whether cycle accounting, charging limits or powerd require it. Confirm whether GT9895 ships separately, and whether the 5.20.3.0.2 delta touches any of the three dropped symbols.
+4. **P1 · Validation owner, separately authorized only (open).** Prefer archived observations. If later permitted, compare a read-only stock /proc/config.gz hash, /proc/modules, bound drivers, power_supply attribute names, thermal zones and startup logs. Before any full-OS trial require a known working stock fallback and independently verified recovery procedure. Stop on absent or implausible power/temperature readings, lost charge detection, stalled events, daemon respawns or unusable input. Check dock events separately where applicable. No trial, reboot or device write is part of this investigation.
+5. **P0 · Part A device safety (open; blocks installation).** Local QEMU tests pass 8/8, but independent physical recovery on retail PW7 is unproven; a bad kernel A before `/init` leaves only external recovery. The real-device userstore payload/state/trigger path (`/mnt/userstore`) has not been validated on hardware, any real-device userstore write needs explicit owner confirmation, and the target-success state reset must be implemented by the target OS/initramfs. Physical timer/watchdog handoff for kexec and p1 restore/CheckRestore (unknown A digest, no authorized FIT signing path) remain unverified. No p1 write without an owner go/no-go.
+
+**Residual risk accepted for Part A.** Loading kernel A, built from the 5.20.3.0.1 public source with `CONFIG_KEXEC=y` and the mrdump guard, into p1 is a limited-risk change only while the default path boots the manager initramfs and kexecs the stock kernel. The manager runs no battery/dock policy, and the QEMU suite checks default-stock selection, locked/unlocked acceptance, invalid requests/payload fallback, safe mode and state reset. The risk that remains is physical: a kernel A/initramfs failure before `/init`, an untested 5.20.3.0.2 kernel/DTB delta, short-session power/thermal behavior, and unverified recovery. Do not treat QEMU pass as permission to flash p1.
 
 Future offline commands assume ROOT points to a complete extracted rootfs and BASE and A to the two ARM build output directories. Use the build toolchain's CROSS_COMPILE prefix.
 
