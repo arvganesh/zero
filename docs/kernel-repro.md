@@ -183,12 +183,23 @@ device-side validation.
 deterministic: `gen_init_cpio -t 0` only zeroes directory/special-node mtimes
 and preserves regular-file on-disk mtimes, so `normalize_newc_mtimes()`
 validates every newc header (including the trailer) and zeroes the mtime field
-before `gzip.compress(..., mtime=0)`. Two consecutive builds produced identical
-hashes:
+before `gzip.compress(..., mtime=0)`. Rebuilds produced identical hashes after
+the boot-manager marker/cmdline change:
+
+`manager-store-init` now carries the marker
+`INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next kernel command
+line as `inklab.bootmgr.marker=...`, strips inherited
+`bootmgr.role`/`inklab.bootmgr.marker` tokens, and appends
+`bootmgr.role=target` last only for target boots. The marker was renamed from
+`INKLAB_BOOTMGR_START` because the full-machine `parse_events()` scans all
+serial lines for uppercase `BOOTMGR_`; the new token avoids spurious
+marker-derived events in the `Kernel command line:` printk while still being
+detected by the kit's capture scans. `linux/virt/bootmgr_store_test.py` passed
+**23/23** with the new marker and stale-token stripping.
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/manager.cpio.gz | 1790554 | c2e107b40590e8327aa858cd753f31ec35ea0a41bef1cbe5538159b0dce7df7f |
+| target/gpl-virt/bootmgr-prod/manager.cpio.gz | 1790746 | 3d5727cc06af52bcfdc76c0166543203495dfa1ba2b85a0716bd202e644dc926 |
 | target/gpl-virt/bootmgr-prod/bootmgr.conf | 460 | 6afeb87f8be88742c5fe5328cb5c61de6f15332503a95b8362cf22907b510f46 |
 | target/gpl-virt/bootmgr-prod/manager.list | 875 | 0d5b174f84a3823c7aab04051a3459c52abf0898bf1aded31ad004f64aa470b2 |
 
@@ -196,44 +207,57 @@ The production p1 FIT was built with kernel A and that manager initramfs:
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| target/gpl-virt/bootmgr-prod/bootmgr.itb | 9660143 | 66f0ffa2cffbb7ddce8d9d3e11628ef481c26a1d8d18cad8744a8d79f4db7dbc |
+| target/gpl-virt/bootmgr-prod/bootmgr.itb | 9660335 | 6b81071349f326f9e620345c2e70f294927361bb7e15c8f235d003e37e8513a6 |
 | bootmgr.itb.hashed-nodes | 177 | b72ff2b0b0be177e9c9d52c6155f158956e2e23e44d497a6def959fba83a1c57 |
 | bootmgr-fit.sha256 sidecar | 301 | (records FIT, kernel, ramdisk and stock-fit hashes) |
+| target/gpl-virt/bootmgr-prod/p1-bootmgr.img | 13631488 | d5705b2a7e7be22688c20c799c9f1fbb0942935d137660004c57b28969dd393d |
+| p1-bootmgr.img.sha256 | 81 | (records the p1 image hash; verified OK) |
 
-`bootmgr-fit.sha256` records kernel `afc00b29...`, ramdisk `c2e107b4...` and
+`bootmgr-fit.sha256` records kernel `afc00b29...`, ramdisk `3d5727cc...` and
 stock-fit `e7a242494d6fb271037b98e64bce287a410e279844ef1e01abd9a55c9255bccb`.
 `linux/virt/bootmgr_fit_verify.py` verifies the FIT and returns rc=0 with those
 kernel/ramdisk hashes (the pinned stock FIT itself is not accepted by
 `verify_fit`; `stock_payloads()` yields its kernel `71260c63...` and ramdisk
-`e483de78...`).
+`e483de78...`). The p1 image is the built FIT padded/truncated to exactly
+13,631,488 bytes with 3,971,153 zero-padding bytes; `build_p1_image.py` checks
+it against the sidecar hash. The pre-marker production artifacts remain
+archived in `target/gpl-virt/bootmgr-prod-pre-marker/` (`bootmgr.itb`
+`66f0ffa2...`, `manager.cpio.gz` `c2e107b4...`, p1 image `7602bfc4...`) and are
+superseded by the rebuilt files above.
 
-The locked selftest FIT uses the same kernel A and a locked wrapper ramdisk:
+The locked selftest FIT uses the same kernel A and a locked wrapper ramdisk
+(built with the same newc/gzip normalization):
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| selftest-locked.itb | 9660235 | bacbc4d045d468b8bf743703a1a2f294a72e10b1d18e0ad0fa781403497b2889 |
-| wrapper.cpio | 2625024 | 86f07e43e16fe6d95d893cac786b175c44e8ab85576c54a467167981133bb659 |
-| wrapper.cpio.gz | 1790645 | 53591d2106deb0a5f7263e4f3348c99ffb6dc23ffa30098e65061f2dbdea4608 |
+| selftest-locked.itb | 9660427 | 1616a1d1c3e97d63b725c691c74ec11dcc3a8ae1f730bad6a77fdf5b7ce966db |
+| wrapper.cpio | 2625536 | 7151e96d3c1f993b3ded22fde9e82a36c32d429da0ef8397ce1416538d206d70 |
+| wrapper.cpio.gz | 1790840 | b45616bf87410d205055cc47407eb6cf595851b4d27549e6d24c05e518f807a2 |
 | wrapper.list | 958 | 89ba2675f0693927b9dc241e757eb5672fca0c1e12845bfbf03eef5d39473e08 |
 
-`bootmgr_fit_verify.py --locked-wrapper` accepts it (rc=0); `SHA256SUMS` in
-`target/gpl-virt/bootmgr-prod/selftest-locked/` matches the rebuilt files. The
-old direct `qemu-locked.log`/`.err` in that directory predate the kernel A
-rebuild and are superseded by the full-machine harness evidence below.
+`bootmgr_fit_verify.py --locked-wrapper` accepts it (rc=0; the verifier's
+`LOCKED_FILES` pins the updated `real-init` 18,950 bytes / `7e454749...`);
+`SHA256SUMS` in `target/gpl-virt/bootmgr-prod/selftest-locked/` matches the
+rebuilt files. The old direct `qemu-locked.log`/`.err` in that directory
+predate the kernel A rebuild and are superseded by the full-machine harness
+evidence below. Pre-marker locked selftest artifacts remain in
+`target/gpl-virt/bootmgr-prod-pre-marker/selftest-locked/`.
 
 ### Full-machine QEMU verification
 
 `python3 linux/virt/bootmgr_fullmachine_test.py --keep` passes **8/8
 scenarios** against the rebuilt kernel A FITs, with artifacts in
-`target/gpl-virt/bootmgr-fullmachine-test/run-2ujcla6n` (812 KB, `SHA256SUMS`).
+`target/gpl-virt/bootmgr-fullmachine-test/run-_iu_nzfn` (812 KB, `SHA256SUMS`).
 The harness verifies both input FITs (`verify_fit`) before QEMU and checks
 events, fault injection, state/request files, temporary files, immutable
 partitions and FIT kernel/ramdisk hashes per run. It covers the unlocked and
 locked profiles: default stock boot, target success (including target-success
 state reset), target failure then safe mode, invalid target fallback, invalid
 request consumption, invalid stock fatal, locked default stock and locked
-target success. Recorded kernel hashes in the run are `66f0ffa2...` (unlocked)
-and `bacbc4d0...` (locked).
+target success. Recorded FIT hashes in the run are `6b810713...` (unlocked)
+and `1616a1d1...` (locked); serial logs show the marker propagated to the next
+command line, target role appended last, and no spurious marker-derived
+events. The earlier passing run `run-2ujcla6n` is preserved alongside it.
 
 These are local QEMU results, not physical-device proof. The p1 device was not
 written or accessed.

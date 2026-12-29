@@ -19,7 +19,11 @@ OUT = WORK / "bootmgr-store-test"
 CACHE = WORK / "bootmgr-assets"
 INIT = Path("linux/virt/bootmgr")
 BASE_CMDLINE = 'console=ttyAMA0 earlycon=pl011,0x09000000 rdinit=/init panic=1 loglevel=7 test.bootmgr.role=keep test.note="a  bootmgr.role=keep b"'
-INPUT_CMDLINE = "bootmgr.role=stock " + BASE_CMDLINE + " bootmgr.role=target bootmgr.role=old"
+BOOTMGR_MARKER = "INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager"
+MARKER_ARG = "inklab.bootmgr.marker=" + BOOTMGR_MARKER
+INPUT_CMDLINE = ("bootmgr.role=stock inklab.bootmgr.marker=OLD " +
+                 BASE_CMDLINE +
+                 " bootmgr.role=target inklab.bootmgr.marker=OLDER bootmgr.role=old")
 STORE_RELEASE = "5.15.41-zero-store"
 STOCK_RELEASE = "5.15.41-zero-stock"
 KERNELS = {
@@ -236,11 +240,12 @@ def shim_token(args):
 
 def load_shim(role):
     if role == "stock":
-        kernel, initrd, cmdline = "/tmp/stock.kernel", "/tmp/stock.initrd", BASE_CMDLINE
+        kernel, initrd = "/tmp/stock.kernel", "/tmp/stock.initrd"
+        cmdline = BASE_CMDLINE + " " + MARKER_ARG
     else:
         kernel = "/tmp/target.kernel"
         initrd = "/tmp/target.initrd"
-        cmdline = BASE_CMDLINE + " bootmgr.role=target"
+        cmdline = BASE_CMDLINE + " " + MARKER_ARG + " bootmgr.role=target"
     return shim_token(["-c", "-l", kernel, f"--initrd={initrd}",
                        "--dtb=/tmp/dtb", f"--command-line={cmdline}"])
 

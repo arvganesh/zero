@@ -230,15 +230,31 @@ are complete locally:
   config delta, mrdump `crash_setup_regs` guard) built and verified; see
   [kernel-repro.md](kernel-repro.md). Its zImage hash is `afc00b29...`.
 * Production p1 FIT `bootmgr.itb` (kernel A + deterministic manager.cpio.gz)
-  hashes `66f0ffa2...` with sidecar kernel/ramdisk/stock-fit hashes; the locked
-  selftest FIT hashes `bacbc4d0...`. Both pass `bootmgr_fit_verify.py` (locked
-  with `--locked-wrapper`).
-* The full-machine harness passes **8/8 scenarios** (`target/gpl-virt/bootmgr-fullmachine-test/run-2ujcla6n`),
+  hashes `6b810713...` with sidecar kernel/ramdisk/stock-fit hashes; the locked
+  selftest FIT hashes `1616a1d1...`. Both pass `bootmgr_fit_verify.py` (locked
+  with `--locked-wrapper`). The p1 candidate image is the FIT zero-padded to
+  13,631,488 bytes and hashes `d5705b2a...`; `build_p1_image.py` and the
+  sidecar verify it. The manager carries the marker
+  `INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next command line
+  as `inklab.bootmgr.marker=...`, strips inherited role/marker tokens and
+  appends `bootmgr.role=target` last only for target boots. This marker avoids
+  spurious parser events from the earlier `INKLAB_BOOTMGR_START` token.
+* The full-machine harness passes **8/8 scenarios** (`target/gpl-virt/bootmgr-fullmachine-test/run-_iu_nzfn`),
   covering the unlocked and locked production profiles, default stock boot,
   target success with state reset, target fail-then-safe-mode, invalid
   target/request consumption and invalid stock handling. The repointed FIT is
-  accepted by both QEMU verification profiles, and the active payload hashes
-  are checked before QEMU.
+  accepted by both QEMU verification profiles, the active payload hashes
+  (`6b810713...` unlocked, `1616a1d1...` locked) are checked before QEMU, and
+  serial logs show clean marker propagation without spurious events. The
+  earlier run `run-2ujcla6n` and pre-marker artifacts are preserved.
+* The offline `agent-workspace/p1-astra-kit/bootmgr-kit/` variant pins the new
+  p1 image and marker (`WRAP_SHA` `d5705b2a...`, phase script hashes
+  `8bec2c34...`/`87d05adc...`, rebuilt `inklab_p1_mtp` `d5de134c...`). Its
+  `SHA256SUMS`, shell syntax checks, `test_storage.py` and `test_offline.py`
+  passed locally, and private local stage fixtures under the temp `p1-kits/`
+  area were verified against every kit pin and image size without any device,
+  MTP, USB or production-CLI action. The kit keeps the legacy "wrapper"
+  protocol names for minimal diff, documented in its README.
 
 Installation to the device is **not yet authorized or safe**. Open items:
 

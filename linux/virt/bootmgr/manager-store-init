@@ -12,6 +12,10 @@ mount -t sysfs sysfs /sys || exit 1
 mount -t tmpfs -o size=100m tmpfs /tmp || exit 1
 
 STATE_MAGIC=INKLAB-BOOTMGR-2
+# Carried in the next kernel's command line so checkrestore can prove that the
+# p1 boot manager ran before it kexec'd the OS kernel (dmesg/kmsg capture).
+BOOTMGR_MARKER=INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager
+BOOTMGR_MARKER_ARG="inklab.bootmgr.marker=$BOOTMGR_MARKER"
 ZIMAGE_MAGIC_SHA256=9fc5bf3c8a6d33c54db99edfdcc9eef6e8d0b43e7bc6ca5058d481a48972db37
 LOOP_DEV=/dev/loop0
 STORE_ERR=/tmp/store.err
@@ -395,10 +399,9 @@ prepare_target() {
 
 kexec_load() {
     local role="$1" k="$2" i="$3" cl rc
+    cl="${cmdline_base:+$cmdline_base }$BOOTMGR_MARKER_ARG"
     if [ "$role" = target ]; then
-        cl="${cmdline_base:+$cmdline_base }bootmgr.role=target"
-    else
-        cl="$cmdline_base"
+        cl="$cl bootmgr.role=target"
     fi
     kexec -c -l "$k" --initrd="$i" --dtb=/tmp/dtb --command-line="$cl" \
         > "/tmp/kexec.$role.log" 2>&1
@@ -468,7 +471,7 @@ cmdline_base=$(awk '
     function emit(plain) {
         plain=word
         gsub(/"/, "", plain)
-        if (length(word) && plain !~ /^bootmgr\.role(=|$)/)
+        if (length(word) && plain !~ /^(bootmgr\.role|inklab\.bootmgr\.marker)(=|$)/)
             out=out (length(out) ? " " : "") word
         word=""
     }

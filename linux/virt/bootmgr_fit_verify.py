@@ -70,8 +70,8 @@ LOCKED_WRAPPER_INIT = (
 LOCKED_FILES = (
     ("init", 0o100755, 121,
      "d324ffd365f8632171b2957cb9b07af0d6258c8c8f442ed0fa64ae7f3d061b21"),
-    ("real-init", 0o100755, 18650,
-     "7610d8f9658e442a8af48cfc481dc48d9b4d530c11f1827eac0ef453ab34f738"),
+    ("real-init", 0o100755, 18950,
+     "7e4547491c6ee9fbb14fd347b58179fe0c468ae0ba99ce2bc4b2dfd9becfa4b3"),
     ("bin/busybox", 0o100755, 1284688,
      "9b89dbebc390b4b9174a449df18b422892387bf35717a63cf1e0aef5b4e8dcfe"),
     ("usr/sbin/kexec", 0o100755, 91772,
