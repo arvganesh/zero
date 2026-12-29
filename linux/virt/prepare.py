@@ -4,9 +4,12 @@ import hashlib
 from pathlib import Path
 import platform
 import re
+import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE.parents[1] / "target/gpl-virt"
@@ -72,31 +75,77 @@ def virt_poweroff(src):
            '\t\tpm_power_off = psci_sys_poweroff;\n#endif')
 
 
+def publish_metadata(stage, work, config):
+    files = {"captured.config": config, "source.sha256": (SOURCE_SHA + "\n").encode()}
+    for name, data in files.items():
+        staged = stage / name
+        staged.write_bytes(data)
+        try:
+            info = (work / name).lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError(f"refusing unsafe metadata: {work / name}")
+        staged.chmod(info.st_mode & 0o777)
+    for name in files:
+        (stage / name).replace(work / name)
+
+
 def prepare(archive, config, work=WORK):
-    with archive.open("rb") as f:
-        sha = hashlib.sha256()
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            sha.update(chunk)
-    if sha.hexdigest() != SOURCE_SHA:
-        raise ValueError("expected the inner 5.15.41 GPL archive")
-    data = gzip.decompress(config.read_bytes())
-    if hashlib.sha256(data).hexdigest() != CONFIG_SHA:
-        raise ValueError("unexpected stock config")
-    src = work / "src"
-    src.mkdir(parents=True)  # Never overwrite a previous or shared source tree.
-    (work / "captured.config").write_bytes(data)
-    subprocess.run(["tar", "-xzf", archive, "-C", src], check=True)
-    virt_poweroff(src)
-    # Vendor codecs depend on V4L2 and SoC registers absent on virt.
-    change(src / "drivers/media/platform/Makefile",
-           "obj-y                                   += mtk-",
-           "obj-$(CONFIG_ARCH_MEDIATEK)             += mtk-")
-    if platform.system() == "Darwin":
-        darwin(src, archive)
-    (work / "source.sha256").write_text(SOURCE_SHA + "\n")
+    work.mkdir(parents=True, exist_ok=True)
+    if (work / "src").exists() or (work / "src").is_symlink():
+        raise FileExistsError(f"source tree already exists in {work}")
+    published = False
+    tmp = tempfile.TemporaryDirectory(dir=work)
+    try:
+        stage = Path(tmp.name)
+        # Extract exactly the bytes that passed the pin, including Darwin's second pass.
+        snapshot = stage / "source.tar.gz"
+        with archive.open("rb") as f, snapshot.open("wb") as copy:
+            sha = hashlib.sha256()
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                sha.update(chunk)
+                copy.write(chunk)
+        if sha.hexdigest() != SOURCE_SHA:
+            raise ValueError("expected the inner 5.15.41 GPL archive")
+        data = gzip.decompress(config.read_bytes())
+        if hashlib.sha256(data).hexdigest() != CONFIG_SHA:
+            raise ValueError("unexpected stock config")
+        src = stage / "src"
+        src.mkdir()
+        subprocess.run(["tar", "-xzf", snapshot, "-C", src], check=True)
+        virt_poweroff(src)
+        # Vendor codecs depend on V4L2 and SoC registers absent on virt.
+        change(src / "drivers/media/platform/Makefile",
+               "obj-y                                   += mtk-",
+               "obj-$(CONFIG_ARCH_MEDIATEK)             += mtk-")
+        if platform.system() == "Darwin":
+            darwin(src, snapshot)
+            shim = work / "shim"
+            if shim.is_symlink():
+                raise ValueError("unexpected shim symlink")
+            shim.mkdir(exist_ok=True)
+            for entry in (stage / "shim").iterdir():
+                entry.replace(shim / entry.name)
+        publish_metadata(stage, work, data)
+        # The build uses src's existence as the preparation completion marker.
+        src.rename(work / "src")
+        published = True
+    finally:
+        try:
+            tmp.cleanup()
+        except OSError as error:
+            if not published:
+                raise
+            print(f"warning: could not clean staging directory {stage}: {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        sys.exit("usage: prepare.py linux-5.15.tar.gz config.gz")
-    prepare(Path(sys.argv[1]), Path(sys.argv[2]))
+        print("usage: prepare.py linux-5.15.tar.gz config.gz", file=sys.stderr)
+        sys.exit(2)
+    try:
+        prepare(Path(sys.argv[1]), Path(sys.argv[2]))
+    except (OSError, EOFError, ValueError, zlib.error,
+            subprocess.CalledProcessError, tarfile.TarError) as error:
+        sys.exit(f"source preparation failed: {error}")

@@ -4,11 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export LC_ALL=C
 work=target/gpl-virt
-if [[ ! -e "$work/src" ]]; then
-    python3 linux/virt/prepare.py "${GPL_ARCHIVE:-target/public-kernel.source}" \
-        "${STOCK_CONFIG:-target/pw7-probe/results/InkLab-probe-22812/config.gz}"
-fi
-profile=${1:-virt}
+usage() {
+    echo "usage: build.sh [virt|vendor|fixture|bootmgr|bootmgr-target|bootmgr-stock|bootmgr-store]" >&2
+    exit 2
+}
+(( $# <= 1 )) || usage
+profile=${1-virt}
 case "$profile" in
     virt) output=out ;;
     fixture) output=fixture-out ;;
@@ -17,8 +18,12 @@ case "$profile" in
     bootmgr-target) output=bootmgr-target-out ;;
     bootmgr-stock) output=bootmgr-stock-out ;;
     bootmgr-store) output=bootmgr-store-out ;;
-    *) echo "usage: build.sh [virt|vendor|fixture|bootmgr|bootmgr-target|bootmgr-stock|bootmgr-store]" >&2; exit 2 ;;
+    *) usage ;;
 esac
+if [[ ! -e "$work/src" ]]; then
+    python3 linux/virt/prepare.py "${GPL_ARCHIVE:-target/public-kernel.source}" \
+        "${STOCK_CONFIG:-target/pw7-probe/results/InkLab-probe-22812/config.gz}"
+fi
 cd "$work"
 mkdir -p "$output" tmp
 export TMPDIR="$PWD/tmp"
@@ -57,6 +62,10 @@ else
     fi
     targets=(zImage)
     required=(SUSPEND NO_HZ_IDLE HIGH_RES_TIMERS CPU_IDLE RTC_DRV_PL031 DRM_VIRTIO_GPU DRM_FBDEV_EMULATION FRAMEBUFFER_CONSOLE VIRTIO_INPUT VIRTIO_MMIO INPUT_EVDEV)
+    if [[ $profile == bootmgr-store || $profile == bootmgr-stock ]]; then
+        bash src/scripts/config --file "$output/.config" -e RD_XZ
+        required+=(RD_XZ)
+    fi
     if [[ $profile == bootmgr ]]; then
         bash src/scripts/config --file "$output/.config" -e KEXEC -e VIRTIO_BLK \
             --set-str LOCALVERSION '-zero-bootmgr'

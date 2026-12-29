@@ -18,12 +18,17 @@ import lzma
 import re
 import stat
 import struct
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = Path("target/gpl-virt")
 CACHE = WORK / "bootmgr-assets"
 INIT = Path("linux/virt/bootmgr")
+
+MANAGER_INIT_SIZE = 25029
+MANAGER_INIT_SHA256 = (
+    "267e2129655275fd0b65869efdfc089148bac0a3873d2bef01aafc02405aa86d")
 
 # Pinned assets copied from the QEMU bootmgr-store test cache.
 ASSETS = {
@@ -170,13 +175,16 @@ def check_asset(name, expected):
 
 
 def manifest_path(path):
-    """Return a gen_init_cpio manifest path free of spaces where possible."""
+    """Return a printable ASCII path without whitespace, relative inside ROOT."""
     path = Path(path)
     resolved = (ROOT / path).resolve() if not path.is_absolute() else path.resolve()
     try:
-        return resolved.relative_to(ROOT).as_posix()
+        token = resolved.relative_to(ROOT).as_posix()
     except ValueError:
-        return str(resolved)
+        token = str(resolved)
+    if not re.fullmatch(r"[!-~]+", token):
+        raise SystemExit(f"invalid manifest path: {token!r}")
+    return token
 
 
 def base_entries():
@@ -186,7 +194,7 @@ def base_entries():
     return entries
 
 
-def write_newc(entries):
+def write_newc(entries, *, pins=None):
     """Encode the dir, character node and file entries used by both profiles."""
     data = bytearray()
 
@@ -208,8 +216,12 @@ def write_newc(entries):
         payload = b""
         major = minor = 0
         if kind == "file":
+            if pins is not None and dest not in pins:
+                raise SystemExit(f"unpinned archive file: {dest}")
             source, perms, uid, gid = rest.rsplit(maxsplit=3)
             payload = (ROOT / source).read_bytes()
+            if pins is not None and digest(payload) != pins[dest]:
+                raise SystemExit(f"archive checksum mismatch: {dest}")
             file_type = stat.S_IFREG
         elif kind == "dir":
             perms, uid, gid = rest.split()
@@ -266,11 +278,11 @@ def make_config(*, stock_kernel_offset, stock_kernel_bytes, stock_initrd_offset,
     """Return the production /etc/bootmgr.conf text for the given layout."""
     if p1_dev != DEFAULT_P1_DEV:
         raise SystemExit("invalid p1 device")
-    if p1_bytes % 4096 or not 4096 <= p1_bytes <= 67108864:
+    if type(p1_bytes) is not int or p1_bytes % 4096 or not 4096 <= p1_bytes <= 67108864:
         raise SystemExit("invalid p1 bytes")
     for offset, payload in ((stock_kernel_offset, stock_kernel_bytes),
                             (stock_initrd_offset, stock_initrd_bytes)):
-        if offset < 0 or offset % 4096:
+        if type(offset) is not int or offset < 0 or offset % 4096:
             raise SystemExit("p1 offsets must be nonnegative and 4096-aligned")
         if not 1 <= len(payload) <= 25165824 or offset + len(payload) > p1_bytes:
             raise SystemExit("invalid stock payload size or bounds")
@@ -303,13 +315,35 @@ def write_manager_initramfs(out_dir, conf_text):
     The caller is responsible for validating the layout values in conf_text.
     """
     out_dir = Path(out_dir)
+    if out_dir.is_symlink():
+        raise SystemExit(f"refusing symlink output directory: {out_dir}")
+    conf_path = out_dir / "bootmgr.conf"
     init_src = ROOT / INIT / "manager-store-init"
     if not init_src.is_file() or init_src.is_symlink():
         raise SystemExit(f"missing manager init: {init_src}")
 
+    init_data = init_src.read_bytes()
+    if len(init_data) != MANAGER_INIT_SIZE or digest(init_data) != MANAGER_INIT_SHA256:
+        raise SystemExit(f"manager init pin mismatch: {init_src}")
+
     out_dir.mkdir(parents=True, exist_ok=True)
-    conf_path = out_dir / "bootmgr.conf"
-    conf_path.write_text(conf_text)
+    manifest = out_dir / "manager.list"
+    out = out_dir / "manager.cpio.xz"
+    sums = out_dir / "SHA256SUMS"
+    modes = {}
+    for path in (conf_path, manifest, out, sums):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise SystemExit(f"refusing unsafe output: {path}")
+        modes[path] = info.st_mode & 0o777
+    conf_source = manifest_path(conf_path.absolute())
+    conf = conf_text.encode("ascii")
+    pins = {dest: expected for dest, (_, expected) in ASSETS.items()}
+    pins["/init"] = MANAGER_INIT_SHA256
+    pins["/etc/bootmgr.conf"] = digest(conf)
 
     entries = base_entries()
     entries.append(
@@ -319,26 +353,37 @@ def write_manager_initramfs(out_dir, conf_text):
             f"file {dest} {manifest_path(check_asset(name, expected))} "
             f"0755 0 0")
     entries.append(
-        f"file /etc/bootmgr.conf {manifest_path(conf_path)} 0644 0 0")
-    manifest = out_dir / "manager.list"
-    manifest.write_text("\n".join(entries) + "\n")
-
-    archive = write_newc(entries)
-    image = xz_manager(archive)
-    out = out_dir / "manager.cpio.xz"
-    out.write_bytes(image)
-    (out_dir / "SHA256SUMS").write_text(
-        f"{digest(image)}  manager.cpio.xz\n"
-        f"{digest(conf_path.read_bytes())}  bootmgr.conf\n"
-        f"{digest(manifest.read_bytes())}  manager.list\n")
+        f"file /etc/bootmgr.conf {conf_source} 0644 0 0")
+    if any(len(entry.splitlines()) != 1 for entry in entries):
+        raise SystemExit("invalid line break in manifest path")
+    manifest_data = ("\n".join(entries) + "\n").encode()
+    with tempfile.TemporaryDirectory(dir=out_dir) as tmp:
+        stage = Path(tmp).absolute()
+        staged_conf = stage / conf_path.name
+        staged_conf.write_bytes(conf)
+        # Keep the published manifest stable while archiving the private copy.
+        archive_entries = entries[:-1] + [
+            f"file /etc/bootmgr.conf {staged_conf} 0644 0 0"]
+        archive = write_newc(archive_entries, pins=pins)
+        image = xz_manager(archive)
+        (stage / manifest.name).write_bytes(manifest_data)
+        (stage / out.name).write_bytes(image)
+        (stage / sums.name).write_text(
+            f"{digest(image)}  manager.cpio.xz\n"
+            f"{digest(conf)}  bootmgr.conf\n"
+            f"{digest(manifest_data)}  manager.list\n")
+        for path, mode in modes.items():
+            (stage / path.name).chmod(mode)
+        for path in (conf_path, manifest, out, sums):
+            (stage / path.name).replace(path)
     return {
         "image": image,
         "image_size": len(image),
         "image_sha256": digest(image),
         "archive_size": len(archive),
         "archive_sha256": digest(archive),
-        "conf_sha256": digest(conf_path.read_bytes()),
-        "manifest_sha256": digest(manifest.read_bytes()),
+        "conf_sha256": digest(conf),
+        "manifest_sha256": digest(manifest_data),
         "path": out,
     }
 
@@ -372,7 +417,7 @@ def main():
         p1_dev=args.p1_dev,
         p1_bytes=args.p1_bytes)
     result = write_manager_initramfs(args.out_dir, conf)
-    print(f"wrote {ROOT / result['path']} ({result['image_size']} bytes)")
+    print(f"wrote {result['path'].absolute()} ({result['image_size']} bytes)")
     print(f"manager XZ sha256={result['image_sha256']} raw={result['archive_size']}")
     print(f"stock kernel: {len(stock_kernel)} bytes sha256={digest(stock_kernel)}")
     print(f"stock initrd: {len(stock_initrd)} bytes sha256={digest(stock_initrd)}")
@@ -380,4 +425,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError, lzma.LZMAError) as error:
+        raise SystemExit(f"manager build failed: {error}")

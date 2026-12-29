@@ -136,7 +136,15 @@ def align_up(value, alignment=P1_ALIGN):
 def cpio_xz(manifest):
     from build_manager_initramfs import write_newc, xz_manager
 
-    return xz_manager(write_newc(manifest.read_text().splitlines()))
+    pins = {dest: sha for dest, (_, sha) in ASSETS.items()}
+    pins["/usr/sbin/kexec.real"] = pins.pop("/usr/sbin/kexec")
+    entries = manifest.read_text().splitlines()
+    for entry in entries:
+        kind, dest, rest = entry.split(maxsplit=2)
+        if kind == "file" and dest not in pins:
+            source = rest.rsplit(maxsplit=3)[0]
+            pins[dest] = digest((ROOT / source).read_bytes())
+    return xz_manager(write_newc(entries, pins=pins))
 
 
 def manager_initrd(directory, conf_text, fail_target_load):
@@ -673,11 +681,13 @@ def parse_events(serial):
 def debugfs(tools, fs_img, command, *, write=False):
     args = [tools["debugfs"]] + (["-w"] if write else [])
     result = subprocess.run(args + ["-R", command, fs_img.name],
-                            cwd=fs_img.parent, capture_output=True)
+                            cwd=fs_img.parent, capture_output=True,
+                            env=dict(os.environ, LC_ALL="C"))
     errors = [line for line in result.stderr.decode(errors="replace").splitlines()
-              if line and not line.startswith("debugfs ")]
-    if not result.returncode and not write and len(errors) == 1 and (
-            "File not found by ext2_lookup" in errors[0]):
+              if line and not re.match(r"debugfs [0-9]+\.", line)]
+    if (not result.returncode and not write and not result.stdout and
+            command.startswith("cat ") and len(errors) == 1 and
+            errors[0].rstrip() == command[4:] + ": File not found by ext2_lookup"):
         return None
     if result.returncode or errors:
         raise ValueError(f"debugfs {command} failed: {errors!r}")
@@ -756,17 +766,141 @@ def check_builder_layout():
 
     layout = dict(stock_kernel_offset=0, stock_kernel_bytes=b"k" * 4097,
                   stock_initrd_offset=8192, stock_initrd_bytes=b"i", p1_bytes=12288)
-    if len(make_config(**layout).splitlines()) != 15:
+    expected = store_conf(b"k" * 4097, b"i", 0, 8192, 12288)
+    expected = (expected.replace("/dev/vda", "/dev/mmcblk0p10")
+                .replace("/dev/vdb", "/dev/mmcblk0p1")
+                .replace("/mnt/store", "/mnt/userstore"))
+    if len(expected.splitlines()) != 15 or make_config(**layout) != expected:
         raise ValueError("unexpected production config schema")
     for invalid in (dict(stock_kernel_offset=-4096), dict(stock_initrd_offset=4096),
                     dict(stock_initrd_offset=12288), dict(stock_kernel_offset=1),
                     dict(p1_dev="/dev/mmcblk0"), dict(p1_dev="/dev/mmcblk0p10"),
-                    dict(p1_dev="/dev/../tmp")):
+                    dict(p1_dev="/dev/../tmp"), dict(stock_kernel_offset=False),
+                    dict(stock_initrd_offset=8192.0), dict(p1_bytes=12288.0),
+                    dict(stock_initrd_bytes=b""), dict(p1_bytes=12289)):
         try:
             make_config(**(layout | invalid))
         except SystemExit:
             continue
         raise ValueError(f"builder accepted invalid layout: {invalid}")
+
+
+def snapshot_manager_kernel(out, kernels):
+    path = out / "manager.zImage"
+    with path.open("xb") as stream:
+        stream.write(kernels["store"])
+    return path
+
+
+def check_publication():
+    from unittest.mock import patch
+    import build_manager_initramfs as builder
+    import prepare as source
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        original = root / "zImage"
+        original.write_bytes(b"verified")
+        kernels = {"store": original.read_bytes()}
+        original.write_bytes(b"rebuilt")
+        snapshot = snapshot_manager_kernel(root, kernels)
+        if snapshot.parent != root or snapshot.read_bytes() != b"verified":
+            raise ValueError("manager kernel did not use verified bytes")
+
+        init = root / "manager-store-init"
+        init.write_bytes(b"init")
+        out = root / "out"
+        with patch.multiple(builder, ROOT=root, INIT=Path("."), ASSETS={},
+                            MANAGER_INIT_SIZE=4, MANAGER_INIT_SHA256=digest(b"init")):
+            first = builder.write_manager_initramfs(out, "config")
+            image = first["path"]
+            image.chmod(0o640)
+            with image.open("rb") as old:
+                second = builder.write_manager_initramfs(out, "config")
+                if (first != second or image.read_bytes() != first["image"] or
+                        image.stat().st_mode & 0o777 != 0o640 or
+                        os.fstat(old.fileno()).st_ino == image.stat().st_ino):
+                    raise ValueError("manager replacement changed output or reused inode")
+            sums = out / "SHA256SUMS"
+            sums.unlink()
+            os.link(image, sums)
+            try:
+                builder.write_manager_initramfs(out, "changed")
+            except SystemExit as error:
+                if "unsafe output" not in str(error):
+                    raise
+            else:
+                raise ValueError("accepted linked manager outputs")
+            if image.read_bytes() != first["image"] or (out / "bootmgr.conf").read_text() != "config":
+                raise ValueError("linked output rejection modified previous build")
+
+        config = root / "captured.config"
+        checksum = root / "source.sha256"
+        config.write_bytes(b"previous")
+        for link in (os.symlink, os.link):
+            link(config, checksum)
+            with tempfile.TemporaryDirectory(dir=root) as stage:
+                try:
+                    source.publish_metadata(Path(stage), root, b"new")
+                except ValueError as error:
+                    if "unsafe metadata" not in str(error):
+                        raise
+                else:
+                    raise ValueError("accepted linked metadata")
+            if config.read_bytes() != b"previous":
+                raise ValueError("linked metadata corrupted config")
+            checksum.unlink()
+        with tempfile.TemporaryDirectory(dir=root) as stage:
+            source.publish_metadata(Path(stage), root, b"new")
+        if config.read_bytes() != b"new" or checksum.read_text() != source.SOURCE_SHA + "\n":
+            raise ValueError("incorrect preparation metadata")
+
+
+def check_preparation_cleanup():
+    import gzip
+    import io
+    from unittest.mock import patch
+    import prepare as source
+
+    cleanup = tempfile.TemporaryDirectory.cleanup
+
+    def fail_cleanup(directory):
+        cleanup(directory)
+        raise OSError("injected cleanup failure")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        archive = root / "archive"
+        archive.write_bytes(b"source")
+        config = root / "config.gz"
+        config.write_bytes(gzip.compress(b"config"))
+        work = root / "work"
+        with (patch.multiple(source, SOURCE_SHA=digest(b"source"), CONFIG_SHA=digest(b"config")),
+              patch.object(source.platform, "system", return_value="Linux"),
+              patch.object(source.subprocess, "run"),
+              patch.object(source, "virt_poweroff"),
+              patch.object(source, "change"),
+              patch.object(tempfile.TemporaryDirectory, "cleanup", fail_cleanup)):
+            with patch.object(Path, "rename", side_effect=OSError("rename failed")) as rename:
+                try:
+                    source.prepare(archive, config, work)
+                except OSError as error:
+                    if "injected cleanup failure" not in str(error):
+                        raise
+                    rename.assert_called_once_with(work / "src")
+                else:
+                    raise ValueError("ignored failure before publication")
+            if (work / "src").exists():
+                raise ValueError("published src after failed rename")
+
+            with patch.object(sys, "stderr", new=io.StringIO()) as stderr:
+                source.prepare(archive, config, work)
+            if (not (work / "src").is_dir() or
+                    (work / "captured.config").read_bytes() != b"config" or
+                    (work / "source.sha256").read_text() != source.SOURCE_SHA + "\n"):
+                raise ValueError("cleanup failure affected published preparation")
+            if "warning" not in stderr.getvalue() or "injected cleanup failure" not in stderr.getvalue():
+                raise ValueError("missing preparation cleanup warning")
 
 
 def check_newc():
@@ -779,6 +913,18 @@ def check_newc():
         manifest.write_text(f"file /init {source} 0755 0 0\n")
         os.utime(source, (100, 100))
         first = cpio_xz(manifest)
+        try:
+            write_newc(manifest.read_text().splitlines(), pins={"/init": digest(b"other")})
+        except SystemExit:
+            pass
+        else:
+            raise ValueError("accepted changed archive input")
+        try:
+            write_newc(manifest.read_text().splitlines(), pins={})
+        except SystemExit:
+            pass
+        else:
+            raise ValueError("accepted unpinned archive input")
         os.utime(source, (200, 200))
         if first != cpio_xz(manifest):
             raise ValueError("regular-file mtime changed compressed archive")
@@ -955,6 +1101,7 @@ def check_replay():
     # A failed request read must not turn into an invalid/consume mutation even
     # when the digest reads succeed in both views.
     for fault, expected in (
+            ("ro", "stock no_request"),
             ("both", "stock no_request"),
             ("rw", "stock records_changed_or_unreadable")):
         with tempfile.TemporaryDirectory() as tmp:
@@ -971,10 +1118,13 @@ def check_replay():
     # I/O and metadata lookup failures on state/request must never become
     # malformed content that authorizes consume_request or write_state.
     for env_name, fault, expected in (
+            ("FAULT_TR", "ro", "stock safe_mode"),
             ("FAULT_TR", "both", "stock safe_mode"),
             ("FAULT_TR", "rw", "stock records_changed_or_unreadable"),
+            ("FAULT_STAT", "state-ro", "stock safe_mode"),
             ("FAULT_STAT", "state-both", "stock safe_mode"),
             ("FAULT_STAT", "state-rw", "stock records_changed_or_unreadable"),
+            ("FAULT_STAT", "request-ro", "stock no_request"),
             ("FAULT_STAT", "request-both", "stock no_request"),
             ("FAULT_STAT", "request-rw", "stock records_changed_or_unreadable")):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1001,6 +1151,8 @@ def main():
     args = parser.parse_args()
     os.chdir(ROOT)
     check_builder_layout()
+    check_publication()
+    check_preparation_cleanup()
     check_newc()
     check_store_layouts()
     check_replay()
@@ -1009,9 +1161,9 @@ def main():
         return 0
     tools = find_tools()
     kernels = verify_inputs()
-    manager_kernel = KERNELS["store"][0] / "arch/arm/boot/zImage"
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / Path(tempfile.mkdtemp(dir=str(OUT), prefix="run-")).name
+    manager_kernel = snapshot_manager_kernel(out, kernels)
     print(f"Artifacts: {out}", flush=True)
     names = [args.scenario] if args.scenario else list(SCENARIOS)
     passed = 0
