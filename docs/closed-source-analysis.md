@@ -299,9 +299,11 @@ and open items (go/no-go checklist):
    and kit device-side shell/hardware compatibility on retail PW7 have not been
    exercised.
 6. **Local-only verification.** The XZ build is verified by local QEMU and
-   hashes; a full clean `build.sh p1-xz` end-to-end rerun (with the integrated
-   targeted wrapper relink) has not yet been repeated, and no hardware
-   evidence exists for `/mnt/userstore` root paths (`edata/...`).
+   hashes. A seeded end-to-end `build.sh p1-xz` rerun
+   (`SEED_OUT_TAR=/work/out.tar`) reproduced the pinned kernel A XZ and stock
+   wrapper artifacts (`b91b014d...`, `2840b3c8...`); a full clean-from-scratch
+   build was not repeated. No hardware evidence exists for `/mnt/userstore`
+   root paths (`edata/...`).
 
 Owner go/no-go is required before any p1 write; do not change manager paths to
 `edata/...` or flash without explicit confirmation and device-path validation.

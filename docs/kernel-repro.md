@@ -196,9 +196,16 @@ the ARM compressed wrapper around the pinned stock Image
 (`/tmp/inklab-fit/kernel-image.bin`). The wrapper relink uses the guarded
 `stock-wrapper` Makefile target with `KBSS_SZ=0x110478` and writes `zImage`,
 `piggy_data` and `compressed-vmlinux` into `target/gpl-repro/stock-xz/`. An
-optional `SEED_OUT_TAR` reuses a previous `out.tar`; a full clean end-to-end
-rerun of `p1-xz` after the wrapper integration has not yet been repeated (the
-kernel A XZ and stock wrapper artifacts were built and verified separately).
+optional `SEED_OUT_TAR` reuses a previous `out.tar`. A seeded end-to-end
+`build.sh p1-xz` rerun (`SEED_OUT_TAR=/work/out.tar`, `p1-xz-seeded.log`)
+passed with the integrated wrapper relink and reproduced the pinned kernel A
+XZ `zImage`/`Image` (`b91b014d...`/`7abee106...`) and stock wrapper
+`zImage`/`piggy_data`/`compressed-vmlinux`
+(`2840b3c8...`/`b1662145...`/`696783e2...`); `diff -rq` against the saved
+backup showed only the added kernel A `Image`, `compressed-vmlinux`,
+`piggy_data` and refreshed `build.sha256`. A full clean-from-scratch rerun was
+not repeated; the separate kernel A XZ and stock wrapper builds were verified
+earlier.
 
 Relative to the LZO kernel A config, the XZ config delta is 2 lines / 37 bytes
 (`config-vs-kernel-a.delta`, SHA-256
