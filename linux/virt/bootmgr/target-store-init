@@ -69,18 +69,56 @@ valid_rel_path() {
     return 0
 }
 
-# Reject aliases in every directory component, including before rw updates.
+# stat without -L reports the link itself. Capture the C diagnostic together
+# with stdout so a failed lookup cannot reuse an earlier error message.
+# Only ENOENT yields absent. Other lookup failures return 2.
+lookup() {
+    local result rc
+    metadata=unknown
+    result=$(LC_ALL=C stat -c '%f:%h' "$1" 2>&1)
+    rc=$?
+    case "$rc:$result" in
+        0:4???:*) metadata=directory ;;
+        0:8???:1) metadata=regular ;;
+        0:????:*) metadata=unsafe ;;
+        1:*": No such file or directory") metadata=absent ;;
+        *) return 2 ;;
+    esac
+    return 0
+}
+
+absent() {
+    lookup "$1" && [ "$metadata" = absent ]
+}
+
+# Check each component from the root before looking up its children.
 safe_parent() {
-    local dir="${1%/*}"
-    while [ -n "$dir" ]; do
-        [ ! -L "$dir" ] && [ -d "$dir" ] || return 1
-        dir=${dir%/*}
+    local dir="${1%/*}" rest part prefix=""
+    case "$1" in /*) ;; *) return 1 ;; esac
+    rest="${dir#/}"
+    while [ -n "$rest" ]; do
+        case "$rest" in
+            */*) part="${rest%%/*}"; rest="${rest#*/}" ;;
+            *) part="$rest"; rest="" ;;
+        esac
+        [ -n "$part" ] || return 1
+        prefix="$prefix/$part"
+        lookup "$prefix" || return 2
+        [ "$metadata" = directory ] || return 1
     done
+    return 0
+}
+
+# Return 1 for unsafe paths, 2 for lookup errors.
+lookup_record() {
+    metadata=unknown
+    safe_parent "$1" || return $?
+    lookup "$1"
 }
 
 regular() {
-    safe_parent "$1" && [ ! -L "$1" ] && [ -f "$1" ] &&
-        [ "$(stat -c %h "$1")" = 1 ]
+    lookup_record "$1" || return $?
+    [ "$metadata" = regular ]
 }
 
 # ash read silently drops NUL bytes and can discard a trailing IFS separator.
@@ -182,7 +220,7 @@ store_close() {
     fi
     if [ "$attached" = 1 ]; then
         losetup -d "$LOOP_DEV" 2>>"$STORE_ERR" || return 1
-        [ ! -e /sys/block/loop0/loop/backing_file ] || return 1
+        absent /sys/block/loop0/loop/backing_file || return 1
         attached=0
     fi
     return 0
@@ -207,8 +245,9 @@ read_state() {
     local magic="" s_mode="" s_attempts="" bad=0 k v
     local file="$STORE_MOUNT/$STATE_FILE"
     mode=normal; attempts=0; state_source=default
-    safe_parent "$file" || return 1
-    if [ ! -L "$file" ] && [ ! -e "$file" ]; then return 0; fi
+    lookup_record "$file" || return $?
+    if [ "$metadata" = absent ]; then return 0; fi
+    [ "$metadata" = regular ] || return 1
     valid_records "$file" || return 1
     while IFS='=' read -r k v || [ -n "$k" ]; do
         case "$k" in
@@ -249,8 +288,8 @@ attempts=$attempts
 "
     safe_parent "$file" || return 1
     for path in "$file" "$tmp"; do
-        [ ! -L "$path" ] || return 1
-        if [ -e "$path" ]; then regular "$path" || return 1; fi
+        lookup "$path" || return 1
+        case "$metadata" in regular|absent) ;; *) return 1 ;; esac
     done
     rm -f "$tmp" || return 1
     if printf '%s' "$text" > "$tmp" && sync &&
@@ -292,7 +331,7 @@ else
     read_state || mark=fail
     echo "BOOTMGR_TARGET_STATE stage=before $(state_line)"
     if [ "$mark" != ok ] || [ "$state_source" != disk ] || [ "$mode" != normal ] ||
-       [ "$attempts" -lt 1 ] || [ "$attempts" -gt "$LIMIT" ] || [ -e /etc/target-fail ]; then
+       [ "$attempts" -lt 1 ] || [ "$attempts" -gt "$LIMIT" ] || ! absent /etc/target-fail; then
         mark=fail
     elif attempts=0 && write_state; then
         echo "BOOTMGR_TARGET_STATE stage=after $(state_line)"

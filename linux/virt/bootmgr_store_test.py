@@ -840,7 +840,17 @@ def check_replay():
         STORE_MOUNT="$PWD/ro" STATE_FILE=state REQUEST_FILE=request limit=3
         stat() {
             case "$2" in
-                %h)
+                %f:%h)
+                    [ "$LC_ALL" = C ] || return 2
+                    # stat runs in a subshell. Persist the first lookup per view.
+                    case "${FIRST_STATE:-}:$3" in
+                        ?*:*/state)
+                            if [ ! -e "$3.seen" ]; then
+                                touch "$3.seen" || return 2
+                                echo "stat: can't stat '$3': $FIRST_STATE" >&2
+                                return 1
+                            fi ;;
+                    esac
                     case "${FAULT_STAT:-none}" in
                         request-both) case "$3" in */request) return 1 ;; esac ;;
                         request-ro) case "$3" in */ro/request) return 1 ;; esac ;;
@@ -849,7 +859,13 @@ def check_replay():
                         state-ro) case "$3" in */ro/state) return 1 ;; esac ;;
                         state-rw) case "$3" in */rw/state) return 1 ;; esac ;;
                     esac
-                    echo 1
+                    if [ -L "$3" ]; then echo a1ff:1
+                    elif [ -d "$3" ]; then echo 41ed:2
+                    elif [ -f "$3" ]; then echo 81a4:1
+                    else
+                        echo "stat: can't stat '$3': No such file or directory" >&2
+                        return 1
+                    fi
                     ;;
                 %s) wc -c < "$3" | tr -d ' ' ;;
             esac
@@ -880,7 +896,9 @@ def check_replay():
         prepare_target() { echo prepare_target; exit 0; }
         boot_target() { exit 7; }
         boot_stock() { echo "stock $1"; exit 0; }
-    """ + decisions
+    """
+    mocks = harness
+    harness += decisions
     reset = state_bytes("normal", 0)
     for before, after, request, recovered in (
             (state_bytes("normal", 3), reset, b"target", b"target"),
@@ -900,6 +918,40 @@ def check_replay():
                         else "stock records_changed_or_unreadable")
             if expected not in output.splitlines() or "state_source=disk" not in output:
                 raise ValueError(f"unexpected replay decision: {output}")
+    # An initial EIO must stop the decision even if hashing would succeed.
+    # A transient ENOENT instead exercises the parsed-state/digest guard.
+    safe = state_bytes("safe", 3)
+    for diagnostic, expected in (
+            ("Input/output error", "stock safe_mode"),
+            ("No such file or directory", "stock records_changed_or_unreadable")):
+        with tempfile.TemporaryDirectory() as tmp:
+            for view in ("ro", "rw"):
+                root = Path(tmp) / view
+                root.mkdir()
+                (root / "state").write_bytes(safe)
+                (root / "request").write_bytes(b"target")
+            env = dict(os.environ, FIRST_STATE=diagnostic)
+            # EIO on ro can short-circuit before rw. Exercise each view
+            # independently too, and prove the subsequent hash is readable.
+            probe = mocks + """
+                for view in ro rw; do
+                    STORE_MOUNT="$PWD/$view"
+                    read_decision_records
+                    [ -z "$records" ] || exit 8
+                    record_digest "$STORE_MOUNT/state" || exit 9
+                    echo
+                done
+            """
+            sums = subprocess.check_output(
+                ["sh", "-uc", probe], cwd=tmp, text=True, env=env)
+            if sums.splitlines() != [hashlib.sha256(safe).hexdigest()] * 2:
+                raise ValueError(f"unexpected state digests: {sums}")
+            for view in ("ro", "rw"):
+                (Path(tmp) / view / "state.seen").unlink()
+            output = subprocess.check_output(
+                ["sh", "-uc", harness], cwd=tmp, text=True, env=env)
+            if expected not in output.splitlines() or "prepare_target" in output:
+                raise ValueError(f"unexpected initial lookup decision: {output}")
     # A failed request read must not turn into an invalid/consume mutation even
     # when the digest reads succeed in both views.
     for fault, expected in (
