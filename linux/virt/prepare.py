@@ -10,7 +10,11 @@ import tarfile
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE.parents[1] / "target/gpl-virt"
-SOURCE_SHA = "0bfa1a0c0c2529f4b77513dae432b23cbc1f3724c14aa957cf673dea6b8f15dd"
+# Verified 2026-12-28 from
+# target/source-bundles/Kindle_src_5.20.3.0.1_4996000002.tar.gz
+# (outer SHA-256 412de40452461773ca029c96df1e27618d8e2706066c2702181b8d0fcab94da1),
+# member gplrelease/linux-5.15.tar.gz (218,292,118 bytes).
+SOURCE_SHA = "46bfb8b1ceae10bbb4749403eb70b529caa04f192cf1745b76b94c6dfca2478b"
 CONFIG_SHA = "f38dbf183d6e1641d746127fbc50ae5e06a19b4c5012b9afe6c4f0a9da76bf1c"
 
 

@@ -63,8 +63,8 @@ BUSYBOX_SHA256 = (
 
 TARGET_INIT = ROOT / "linux/virt/bootmgr/target-store-init"
 TARGET_INIT_SHA256 = (
-    "0fa141c423ebf3d2f9d1c68f4c31fa49ee9568f95d309076a5427457b66396be")
-TARGET_INIT_SIZE = 9543
+    "a6d693f9d76af84b1544cf3dbcd6528ff4d524ca79d107c81a5fc2cb492dfffe")
+TARGET_INIT_SIZE = 9547
 
 # Exact locked-wrapper /init text (121 bytes); verified by the FIT verifier.
 LOCKED_WRAPPER_INIT = (

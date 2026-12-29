@@ -13,7 +13,11 @@ case "$profile" in
     virt) output=out ;;
     fixture) output=fixture-out ;;
     vendor) output=vendor-out ;;
-    *) echo "usage: build.sh [virt|vendor|fixture]" >&2; exit 2 ;;
+    bootmgr) output=bootmgr-out ;;
+    bootmgr-target) output=bootmgr-target-out ;;
+    bootmgr-stock) output=bootmgr-stock-out ;;
+    bootmgr-store) output=bootmgr-store-out ;;
+    *) echo "usage: build.sh [virt|vendor|fixture|bootmgr|bootmgr-target|bootmgr-stock|bootmgr-store]" >&2; exit 2 ;;
 esac
 cd "$work"
 mkdir -p "$output" tmp
@@ -53,6 +57,23 @@ else
     fi
     targets=(zImage)
     required=(SUSPEND NO_HZ_IDLE HIGH_RES_TIMERS CPU_IDLE RTC_DRV_PL031 DRM_VIRTIO_GPU DRM_FBDEV_EMULATION FRAMEBUFFER_CONSOLE VIRTIO_INPUT VIRTIO_MMIO INPUT_EVDEV)
+    if [[ $profile == bootmgr ]]; then
+        bash src/scripts/config --file "$output/.config" -e KEXEC -e VIRTIO_BLK \
+            --set-str LOCALVERSION '-zero-bootmgr'
+        required+=(KEXEC VIRTIO_BLK)
+    elif [[ $profile == bootmgr-target ]]; then
+        bash src/scripts/config --file "$output/.config" -e VIRTIO_BLK \
+            --set-str LOCALVERSION '-zero-target'
+        required+=(VIRTIO_BLK)
+    elif [[ $profile == bootmgr-stock ]]; then
+        bash src/scripts/config --file "$output/.config" -e VIRTIO_BLK \
+            --set-str LOCALVERSION '-zero-stock'
+        required+=(VIRTIO_BLK)
+    elif [[ $profile == bootmgr-store ]]; then
+        bash src/scripts/config --file "$output/.config" -e KEXEC -e VIRTIO_BLK \
+            -e BLK_DEV_LOOP -e EXT4_FS --set-str LOCALVERSION '-zero-store'
+        required+=(KEXEC VIRTIO_BLK BLK_DEV_LOOP EXT4_FS)
+    fi
 fi
 make "${flags[@]}" olddefconfig
 python3 src/scripts/diffconfig captured.config "$output/.config" > "$output/config.delta"
