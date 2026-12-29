@@ -301,9 +301,9 @@ read_request() {
     if ! safe_parent "$file" || [ -L "$file" ]; then
         request=invalid
     elif regular "$file"; then
-        size=$(stat -c %s "$file" 2>/dev/null) || size=0
+        size=$(stat -c %s "$file" 2>/dev/null) || return 1
         if [ "$size" -eq 6 ]; then
-            val=$(cat "$file" 2>/dev/null)
+            val=$(cat "$file" 2>/dev/null) || return 1
             if [ "$val" = target ]; then request=target; else request=invalid; fi
         else
             request=invalid
@@ -366,12 +366,14 @@ record_digest() {
 
 read_decision_records() {
     local state_sum request_sum
+    records=""
     if ! read_state; then
         mode=safe
         state_source=invalid
     fi
-    read_request
-    records=""
+    # A read failure must not become "no request" or "malformed request" as a
+    # mutation trigger; leave records empty so open_rw falls back to stock.
+    read_request || return 0
     state_sum=$(record_digest "$STORE_MOUNT/$STATE_FILE") || return 0
     request_sum=$(record_digest "$STORE_MOUNT/$REQUEST_FILE") || return 0
     records="$state_source:$mode:$attempts:$request:$state_sum:$request_sum"

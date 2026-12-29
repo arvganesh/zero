@@ -237,34 +237,34 @@ full-machine QEMU suite are complete locally:
   A (`afc00b29...`) is preserved as historical.
 * Production p1 FIT `bootmgr.itb` (kernel A XZ + deterministic
   `manager.cpio.xz`, stdlib deterministic newc + XZ crc32/dict 1 MiB/preset 9e)
-  hashes `3a4b2330...` with
-  sidecar kernel `b91b014d...`/ramdisk `e4614d3c...`/stock-fit
+  hashes `7586e6c0...` with
+  sidecar kernel `b91b014d...`/ramdisk `0c9ff1a3...`/stock-fit
   `e7a24249...`; `bootmgr.conf` hashes `6f076fbe...` (491 bytes, exactly 15
   keys). The self-contained p1 candidate image (FIT at 0, stock XZ zImage at
   `6,590,464`, stock initrd XZ at `11,575,296`, 282,552 bytes zero slack) is
-  13,631,488 bytes and hashes `d69396df...`; `build_p1_image.py`,
+  13,631,488 bytes and hashes `008dcc3b...`; `build_p1_image.py`,
   `bootmgr_fit_verify.py` and the sidecar verify it. The locked selftest FIT
-  hashes `a8054f20...` (wrapper XZ `22a5954b...`, raw archive `fa06ac9a...`;
-  1,029 bytes below `off_k`). Both FITs pass `bootmgr_fit_verify.py` (locked
+  hashes `670c0a67...` (wrapper XZ `38c5e500...`, raw archive `cea98f99...`;
+  973 bytes below `off_k`). Both FITs pass `bootmgr_fit_verify.py` (locked
   with `--locked-wrapper`). The manager carries the marker
   `INKLAB_BOOT_MANAGER_START:p1-kexec-boot-manager` into the next command line
   as `inklab.bootmgr.marker=...`, strips inherited role/marker tokens and
   appends `bootmgr.role=target` last only for target boots. This marker avoids
   spurious parser events from the earlier `INKLAB_BOOTMGR_START` token.
 * The full-machine harness passes **8/8 scenarios**
-  (`target/gpl-virt/bootmgr-fullmachine-test/run-al8fpy44`, 812 KB), covering
+  (`target/gpl-virt/bootmgr-fullmachine-test/run-nu43v8x7`), covering
   the unlocked and locked production profiles, default stock boot, target
   success with state reset, target fail-then-safe-mode, invalid target/request
   consumption and invalid stock handling. The p1 image and both FITs are
-  verified before QEMU, the active payload hashes (`3a4b2330...` unlocked,
-  `a8054f20...` locked) are checked, and serial logs show clean marker
+  verified before QEMU, the active payload hashes (`7586e6c0...` unlocked,
+  `670c0a67...` locked) are checked, and serial logs show clean marker
   propagation without spurious events. The store/manager suite passes
-  **25/25** (`target/gpl-virt/bootmgr-store-test/run-e8z2bk9x`). Earlier runs
+  **25/25** (`target/gpl-virt/bootmgr-store-test/run-895fgngu`). Earlier runs
   and pre-marker/LZO artifacts are preserved.
 * The offline `agent-workspace/p1-astra-kit/bootmgr-kit/` variant pins the new
-  p1 image and marker (`WRAP_SHA` `d69396df...`, phase script hashes
-  `f3b0e48a...`/`3c2eaa31...`, helper source `4d240a35...`, rebuilt
-  `inklab_p1_mtp` `af2e074d...`). Its `SHA256SUMS`, shell syntax checks,
+  p1 image and marker (`WRAP_SHA` `008dcc3b...`, phase script hashes
+  `94a581d6...`/`ba401da7...`, helper source `5ffb4a05...`, rebuilt
+  `inklab_p1_mtp` `b468169c...`). Its `SHA256SUMS`, shell syntax checks,
   `test_storage.py` and `test_offline.py` passed locally without any device,
   MTP, USB or production-CLI action. The kit keeps the legacy "wrapper"
   protocol names for minimal diff, documented in its README.

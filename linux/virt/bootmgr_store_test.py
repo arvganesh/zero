@@ -519,7 +519,7 @@ def prepare(name, directory, kernels, tools):
 
     if target_kernel_symlink:
         (astra_dir / "real.zImage").write_bytes(target_kernel_conf_bytes)
-        os.symlink("/inklab/astra/real.zImage", astra_dir / "zImage")
+        os.symlink("real.zImage", astra_dir / "zImage")
     else:
         (astra_dir / "zImage").write_bytes(target_kernel_file)
     if target_initrd_present:
@@ -844,6 +844,14 @@ def check_replay():
                 %s) wc -c < "$3" | tr -d ' ' ;;
             esac
         }
+        cat() {
+            case "${FAULT_CAT:-none}" in
+                both) case "$1" in */request) return 1 ;; esac ;;
+                ro) case "$1" in */ro/request) return 1 ;; esac ;;
+                rw) case "$1" in */rw/request) return 1 ;; esac ;;
+            esac
+            command cat "$@"
+        }
         store_open() { [ "$1" = rw ] || exit 2; STORE_MOUNT="$PWD/rw"; }
         store_close() { return 0; }
         fatal() { exit 3; }
@@ -872,6 +880,22 @@ def check_replay():
                         else "stock records_changed_or_unreadable")
             if expected not in output.splitlines() or "state_source=disk" not in output:
                 raise ValueError(f"unexpected replay decision: {output}")
+    # A failed request read must not turn into an invalid/consume mutation even
+    # when the digest reads succeed in both views.
+    for fault, expected in (
+            ("both", "stock no_request"),
+            ("rw", "stock records_changed_or_unreadable")):
+        with tempfile.TemporaryDirectory() as tmp:
+            for view in ("ro", "rw"):
+                root = Path(tmp) / view
+                root.mkdir()
+                (root / "state").write_bytes(reset)
+                (root / "request").write_bytes(b"target")
+            env = dict(os.environ, FAULT_CAT=fault)
+            output = subprocess.check_output(
+                ["sh", "-uc", harness], cwd=tmp, text=True, env=env)
+            if expected not in output.splitlines() or "state_source=disk" not in output:
+                raise ValueError(f"unexpected request read fault decision: {output}")
 
 
 def main():
