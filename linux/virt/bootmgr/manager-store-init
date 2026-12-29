@@ -128,6 +128,24 @@ fatal() {
     exit 1
 }
 
+# Both supported layouts reserve exactly 8 KiB ahead of the filesystem.
+valid_store_layout() {
+    case "$P1_DEV" in
+        /dev/mmcblk0p1) [ "$STORE_DEV" = /dev/mmcblk0p10 ] || return 1 ;;
+        /dev/vdb) [ "$STORE_DEV" = /dev/vda ] || return 1 ;;
+        *) return 1 ;;
+    esac
+    [ "$STORE_OFFSET" = 8192 ]
+}
+
+store_has_room() {
+    local sectors
+    read -r sectors < "/sys/class/block/${STORE_DEV#/dev/}/size" || return 1
+    valid_uint "$sectors" || return 1
+    # sysfs reports 512-byte sectors. Require a full block past the prefix.
+    [ "$sectors" -ge $(( (STORE_OFFSET + 4096) / 512 )) ]
+}
+
 load_config() {
     local k v
     STORE_DEV=""; STORE_OFFSET=""; STORE_MOUNT=""; LIMIT=""
@@ -156,17 +174,13 @@ load_config() {
             *) return 1 ;;
         esac
     done < /tmp/records
-    case "$STORE_DEV" in /dev/*) ;; *) return 1 ;; esac
-    valid_rel_path "${STORE_DEV#/}" && valid_uint "$STORE_OFFSET" || return 1
+    valid_store_layout || return 1
     case "$STORE_MOUNT" in /mnt/?*) ;; *) return 1 ;; esac
     valid_rel_path "${STORE_MOUNT#/}" || return 1
     valid_small "$LIMIT" && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 9 ] || return 1
     valid_rel_path "$STATE_FILE" || return 1
     valid_rel_path "$REQUEST_FILE" || return 1
     valid_rel_path "$TARGET_CONFIG" || return 1
-    case "$P1_DEV" in /dev/*) ;; *) return 1 ;; esac
-    valid_rel_path "${P1_DEV#/}" || return 1
-    [ "$P1_DEV" != "$STORE_DEV" ] || return 1
     valid_p1_bytes "$P1_BYTES" || return 1
     valid_p1_offset "$STOCK_KERNEL_OFFSET" || return 1
     valid_p1_offset "$STOCK_INITRD_OFFSET" || return 1
@@ -211,6 +225,7 @@ store_open() {
         set --
     fi
     mkdir -p "$STORE_MOUNT" || return 1
+    store_has_room || return 1
     losetup "$@" -o "$STORE_OFFSET" "$LOOP_DEV" "$STORE_DEV" 2>"$STORE_ERR" || return 1
     attached=1
     if mount -t ext4 -o "$opts" "$LOOP_DEV" "$STORE_MOUNT" 2>>"$STORE_ERR"; then
@@ -227,9 +242,20 @@ store_open() {
 }
 
 store_open_rw() {
-    store_open rw && return 0
-    echo "BOOTMGR_STORE_OPEN_FAILED mode=rw"
-    return 1
+    if ! store_open rw; then
+        echo "BOOTMGR_STORE_OPEN_FAILED mode=rw"
+        return 1
+    fi
+    # rw may replay a journal skipped by ro,noload. Guard every mutation,
+    # including safe-mode cleanup and deletion of malformed requests.
+    read_decision_records
+    if [ -z "$ro_records" ] || [ "$records" != "$ro_records" ]; then
+        store_close || fatal
+        echo "BOOTMGR_FALLBACK select=stock reason=records_changed_or_unreadable"
+        boot_stock records_changed_or_unreadable
+        exit 1
+    fi
+    return 0
 }
 
 read_state() {
@@ -326,12 +352,29 @@ consume_request() {
     return 1
 }
 
-# Opening rw can replay a journal skipped by ro,noload. Never overwrite a
-# newer safe state or honor a request that vanished during recovery.
-request_still_current() {
-    read_state && [ "$mode" = normal ] && [ "$attempts" = "$previous_attempts" ] || return 1
+# Compare exact bytes even when two different malformed records would
+# produce the same decision. Never follow aliases or hash unbounded files.
+record_digest() {
+    safe_parent "$1" || return 1
+    if [ ! -L "$1" ] && [ ! -e "$1" ]; then
+        printf absent
+        return 0
+    fi
+    regular "$1" && [ "$(stat -c %s "$1")" -le 16384 ] || return 1
+    file_sha256 "$1"
+}
+
+read_decision_records() {
+    local state_sum request_sum
+    if ! read_state; then
+        mode=safe
+        state_source=invalid
+    fi
     read_request
-    [ "$request" = target ]
+    records=""
+    state_sum=$(record_digest "$STORE_MOUNT/$STATE_FILE") || return 0
+    request_sum=$(record_digest "$STORE_MOUNT/$REQUEST_FILE") || return 0
+    records="$state_source:$mode:$attempts:$request:$state_sum:$request_sum"
 }
 
 file_sha256() {
@@ -562,11 +605,8 @@ if ! store_open ro; then
     boot_stock store_open_failed
 fi
 echo "BOOTMGR_STORE_MOUNT mode=ro ok"
-if ! read_state; then
-    mode=safe
-    state_source=invalid
-fi
-read_request
+read_decision_records
+ro_records=$records
 echo "BOOTMGR_REQUEST content=$request"
 
 echo "BOOTMGR_START kernel=$(uname -r) state_source=$state_source $(state_line)"
@@ -587,8 +627,8 @@ if [ "$mode" = safe ]; then
     fi
     boot_stock safe_mode
 elif [ "$attempts" -ge "$limit" ]; then
-    mode=safe
     if store_open_rw; then
+        mode=safe
         if write_state; then
             echo "BOOTMGR_STATE_SAVE $(state_line)"
         else
@@ -623,8 +663,7 @@ else
             boot_stock request_invalid
             ;;
         target)
-            previous_attempts=$attempts
-            if ! store_open_rw || ! request_still_current; then
+            if ! store_open_rw; then
                 echo "BOOTMGR_STATE_FAILED reason=target_attempt"
                 store_close || fatal
                 echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"

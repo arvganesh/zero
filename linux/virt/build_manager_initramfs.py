@@ -16,17 +16,14 @@ import argparse
 import hashlib
 import lzma
 import re
+import stat
 import struct
 from pathlib import Path
-import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-# Paths inside the gen_init_cpio manifest must not contain spaces, so they
-# are relative to the repository root (subprocess runs with cwd=ROOT).
 WORK = Path("target/gpl-virt")
 CACHE = WORK / "bootmgr-assets"
 INIT = Path("linux/virt/bootmgr")
-GEN_INIT_CPIO = WORK / "bootmgr-out/usr/gen_init_cpio"
 
 # Pinned assets copied from the QEMU bootmgr-store test cache.
 ASSETS = {
@@ -189,55 +186,85 @@ def base_entries():
     return entries
 
 
-def normalize_newc_mtimes(raw):
-    """Zero every newc header's mtime field for reproducible output.
+def write_newc(entries):
+    """Encode the dir, character node and file entries used by both profiles."""
+    data = bytearray()
 
-    gen_init_cpio applies ``-t 0`` only to directories and special nodes and
-    copies the on-disk mtime for regular files; since the generated
-    /etc/bootmgr.conf is rewritten on each build, its mtime would otherwise
-    change the archive (and compression) hash on every run.
-    """
+    def emit(name, ino, mode, uid, gid, links, payload, major, minor, dev):
+        filename = name.encode("ascii") + b"\0"
+        fields = (ino, mode, uid, gid, links, 0, len(payload), *dev,
+                  major, minor, len(filename), 0)
+        if any(not 0 <= value <= 0xffffffff for value in fields):
+            raise ValueError("newc field out of range")
+        data.extend(b"070701" + b"".join(b"%08X" % value for value in fields))
+        data.extend(filename)
+        data.extend(bytes(-len(data) % 4))
+        data.extend(payload)
+        data.extend(bytes(-len(data) % 4))
+
+    # Match the kernel generator's inode sequence and synthetic device.
+    for ino, entry in enumerate(entries, 721):
+        kind, dest, rest = entry.split(maxsplit=2)
+        payload = b""
+        major = minor = 0
+        if kind == "file":
+            source, perms, uid, gid = rest.rsplit(maxsplit=3)
+            payload = (ROOT / source).read_bytes()
+            file_type = stat.S_IFREG
+        elif kind == "dir":
+            perms, uid, gid = rest.split()
+            file_type = stat.S_IFDIR
+        elif kind == "nod":
+            perms, uid, gid, node, major, minor = rest.split()
+            if node != "c":
+                raise ValueError(f"unsupported node: {entry}")
+            file_type = stat.S_IFCHR
+        else:
+            raise ValueError(f"unsupported manifest entry: {entry}")
+        emit(dest.removeprefix("/"), ino, file_type | int(perms, 8),
+             int(uid), int(gid), 2 if kind == "dir" else 1, payload,
+             int(major), int(minor), (3, 1))
+    emit("TRAILER!!!", 0, 0, 0, 0, 1, b"", 0, 0, (0, 0))
+    data.extend(bytes(-len(data) % 512))
+    return normalize_newc_mtimes(data)
+
+
+def normalize_newc_mtimes(raw):
+    """Validate one block-padded newc archive and zero all header mtimes."""
     data = bytearray(raw)
+
+    def padded(end, alignment):
+        pos = end + (-end % alignment)
+        if pos > len(data) or any(data[end:pos]):
+            raise SystemExit(f"truncated newc record or invalid padding at {end}")
+        return pos
+
     pos = 0
-    seen_trailer = False
     while pos + 110 <= len(data):
-        if data[pos:pos + 6] != b"070701":
-            raise SystemExit(f"unexpected newc magic at offset {pos}")
-        fields = []
-        for i in range(13):
-            field = data[pos + 6 + i * 8:pos + 6 + (i + 1) * 8]
-            try:
-                fields.append(int(field, 16))
-            except ValueError:
-                raise SystemExit(f"invalid newc field {i} at offset {pos}")
-        namesize, filesize = fields[11], fields[6]
-        if namesize < 1:
-            raise SystemExit(f"invalid newc namesize at offset {pos}")
-        name_start = pos + 110
-        name_end = name_start + namesize
-        name_raw = bytes(data[name_start:name_end])
-        if not name_raw.endswith(b"\x00"):
-            raise SystemExit(f"unterminated newc name at offset {pos}")
-        name = name_raw[:-1].decode("ascii")
-        data[pos + 6 + 5 * 8:pos + 6 + 6 * 8] = b"00000000"
-        data_start = (name_end + 3) & ~3
-        data_end = data_start + filesize
-        pos = (data_end + 3) & ~3
-        if name == "TRAILER!!!":
-            seen_trailer = True
-            break
-    if not seen_trailer:
-        raise SystemExit("missing newc trailer")
-    return bytes(data)
+        header = data[pos:pos + 110]
+        if not re.fullmatch(rb"070701[0-9a-fA-F]{104}", header):
+            raise SystemExit(f"invalid newc header at offset {pos}")
+        namesize = int(header[94:102], 16)
+        filesize = int(header[54:62], 16)
+        name_end = pos + 110 + namesize
+        name = data[pos + 110:name_end]
+        if namesize < 2 or not name.endswith(b"\0") or b"\0" in name[:-1]:
+            raise SystemExit(f"invalid newc name at offset {pos}")
+        data[pos + 46:pos + 54] = b"00000000"
+        start = padded(name_end, 4)
+        if name == b"TRAILER!!!\0":
+            if filesize or padded(start, 512) != len(data):
+                raise SystemExit("invalid newc trailer or trailing data")
+            return bytes(data)
+        pos = padded(start + filesize, 4)
+    raise SystemExit("missing newc trailer")
 
 
 def make_config(*, stock_kernel_offset, stock_kernel_bytes, stock_initrd_offset,
                 stock_initrd_bytes, p1_dev=DEFAULT_P1_DEV,
                 p1_bytes=DEFAULT_P1_BYTES):
     """Return the production /etc/bootmgr.conf text for the given layout."""
-    if (not re.fullmatch(r"/dev/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*", p1_dev)
-            or any(part in (".", "..") for part in p1_dev.split("/"))
-            or p1_dev == "/dev/mmcblk0p10"):
+    if p1_dev != DEFAULT_P1_DEV:
         raise SystemExit("invalid p1 device")
     if p1_bytes % 4096 or not 4096 <= p1_bytes <= 67108864:
         raise SystemExit("invalid p1 bytes")
@@ -279,8 +306,6 @@ def write_manager_initramfs(out_dir, conf_text):
     init_src = ROOT / INIT / "manager-store-init"
     if not init_src.is_file() or init_src.is_symlink():
         raise SystemExit(f"missing manager init: {init_src}")
-    if not (ROOT / GEN_INIT_CPIO).is_file():
-        raise SystemExit(f"missing gen_init_cpio: {GEN_INIT_CPIO}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     conf_path = out_dir / "bootmgr.conf"
@@ -298,8 +323,7 @@ def write_manager_initramfs(out_dir, conf_text):
     manifest = out_dir / "manager.list"
     manifest.write_text("\n".join(entries) + "\n")
 
-    archive = normalize_newc_mtimes(subprocess.check_output(
-        [str(GEN_INIT_CPIO), "-t", "0", str(manifest.resolve())], cwd=ROOT))
+    archive = write_newc(entries)
     image = xz_manager(archive)
     out = out_dir / "manager.cpio.xz"
     out.write_bytes(image)

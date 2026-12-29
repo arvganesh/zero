@@ -2,7 +2,6 @@
 import argparse
 from dataclasses import dataclass
 import hashlib
-import lzma
 import os
 from pathlib import Path
 import re
@@ -135,12 +134,9 @@ def align_up(value, alignment=P1_ALIGN):
 
 
 def cpio_xz(manifest):
-    archive = subprocess.check_output([WORK / "bootmgr-out/usr/gen_init_cpio", "-t", "0", manifest])
-    return lzma.compress(
-        archive, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32,
-        filters=[{"id": lzma.FILTER_LZMA2,
-                  "preset": 9 | lzma.PRESET_EXTREME,
-                  "dict_size": 1 << 20}])
+    from build_manager_initramfs import write_newc, xz_manager
+
+    return xz_manager(write_newc(manifest.read_text().splitlines()))
 
 
 def manager_initrd(directory, conf_text, fail_target_load):
@@ -764,7 +760,8 @@ def check_builder_layout():
         raise ValueError("unexpected production config schema")
     for invalid in (dict(stock_kernel_offset=-4096), dict(stock_initrd_offset=4096),
                     dict(stock_initrd_offset=12288), dict(stock_kernel_offset=1),
-                    dict(p1_dev="/dev/mmcblk0p10"), dict(p1_dev="/dev/../tmp")):
+                    dict(p1_dev="/dev/mmcblk0"), dict(p1_dev="/dev/mmcblk0p10"),
+                    dict(p1_dev="/dev/../tmp")):
         try:
             make_config(**(layout | invalid))
         except SystemExit:
@@ -772,13 +769,125 @@ def check_builder_layout():
         raise ValueError(f"builder accepted invalid layout: {invalid}")
 
 
+def check_newc():
+    from build_manager_initramfs import decode_xz_strict, normalize_newc_mtimes, write_newc
+
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "regular file"
+        source.write_bytes(b"abc")
+        manifest = Path(tmp) / "fixture.list"
+        manifest.write_text(f"file /init {source} 0755 0 0\n")
+        os.utime(source, (100, 100))
+        first = cpio_xz(manifest)
+        os.utime(source, (200, 200))
+        if first != cpio_xz(manifest):
+            raise ValueError("regular-file mtime changed compressed archive")
+    raw = decode_xz_strict(first)
+    if (len(raw) != 512 or raw[46:54] != b"00000000" or
+            raw[110:120] != b"init\0\0abc\0" or raw[230:241] != b"TRAILER!!!\0" or
+            normalize_newc_mtimes(raw[:46] + b"00000001" + raw[54:]) != raw):
+        raise ValueError("newc round trip failed")
+    trailer = write_newc([])
+    oversized = trailer[:54] + b"00000040" + trailer[62:]
+    for bad in (oversized[:124], oversized, trailer[:-1], trailer + b"\0",
+                trailer + bytes(512), trailer[:-1] + b"x",
+                raw[:115] + b"x" + raw[116:], raw[:119] + b"x" + raw[120:],
+                raw[:120], raw[:118]):
+        try:
+            normalize_newc_mtimes(bad)
+        except SystemExit:
+            continue
+        raise ValueError("accepted malformed newc")
+
+
+def check_store_layouts():
+    # Substitute an ordinary file for the sysfs sector count.
+    with tempfile.TemporaryDirectory() as tmp:
+        for script in ("manager-store-init", "target-store-init"):
+            source = (INIT / script).read_text()
+            checks = source[source.index("valid_uint()"):source.index("valid_size()")]
+            checks += source[source.index("valid_store_layout()"):source.index("load_config()")]
+            checks = checks.replace("/sys/class/block/${STORE_DEV#/dev/}/size", "size")
+            subprocess.run(["sh", "-uc", checks + """
+                P1_DEV=/dev/mmcblk0p1 STORE_DEV=/dev/mmcblk0p10 STORE_OFFSET=8192
+                valid_store_layout || exit 1
+                STORE_DEV=/dev/mmcblk0
+                if valid_store_layout; then exit 2; fi
+                P1_DEV=/dev/mmcblk0 STORE_DEV=/dev/mmcblk0p10
+                if valid_store_layout; then exit 3; fi
+                P1_DEV=/dev/vdb STORE_DEV=/dev/vda
+                valid_store_layout || exit 4
+                for STORE_OFFSET in 08192 -4096 8193 999999995904; do
+                    if valid_store_layout; then exit 5; fi
+                done
+                STORE_OFFSET=8192
+                echo 16 > size
+                if store_has_room; then exit 6; fi
+                echo 24 > size
+                store_has_room || exit 7
+            """], cwd=tmp, check=True)
+
+
+def check_replay():
+    # Run the real decision branches with the rw open switching to a
+    # recovered filesystem view. Mock mounts, record mutations and kexec.
+    source = (INIT / "manager-store-init").read_text()
+    functions = source[source.index("valid_small()"):source.index("if ! load_config;")]
+    functions = functions.replace("/tmp/records", "./records")
+    decisions = source[source.index('echo "BOOTMGR_STORE_MOUNT mode=ro ok"'):]
+    harness = functions + """
+        STATE_MAGIC=INKLAB-BOOTMGR-2
+        STORE_MOUNT="$PWD/ro" STATE_FILE=state REQUEST_FILE=request limit=3
+        stat() {
+            case "$2" in
+                %h) echo 1 ;;
+                %s) wc -c < "$3" | tr -d ' ' ;;
+            esac
+        }
+        store_open() { [ "$1" = rw ] || exit 2; STORE_MOUNT="$PWD/rw"; }
+        store_close() { return 0; }
+        fatal() { exit 3; }
+        consume_request() { exit 4; }
+        write_state() { exit 5; }
+        prepare_target() { echo prepare_target; exit 0; }
+        boot_target() { exit 7; }
+        boot_stock() { echo "stock $1"; exit 0; }
+    """ + decisions
+    reset = state_bytes("normal", 0)
+    for before, after, request, recovered in (
+            (state_bytes("normal", 3), reset, b"target", b"target"),
+            (reset, reset, b"target\n", b"target"),
+            (state_bytes("safe", 3), reset, b"target", b"target"),
+            (reset, reset, b"target", b"invalid"),
+            (reset, reset, b"bad", b"new"),
+            (reset, reset, b"target", b"target")):
+        with tempfile.TemporaryDirectory() as tmp:
+            for view, state, req in (("ro", before, request), ("rw", after, recovered)):
+                root = Path(tmp) / view
+                root.mkdir()
+                (root / "state").write_bytes(state)
+                (root / "request").write_bytes(req)
+            output = subprocess.check_output(["sh", "-uc", harness], cwd=tmp, text=True)
+            expected = ("prepare_target" if (before, request) == (after, recovered)
+                        else "stock records_changed_or_unreadable")
+            if expected not in output.splitlines() or "state_source=disk" not in output:
+                raise ValueError(f"unexpected replay decision: {output}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--focused", action="store_true", help="run host checks only")
     parser.add_argument("--scenario", choices=SCENARIOS)
     parser.add_argument("--keep", action="store_true", help="retain raw disks after successful tests")
     args = parser.parse_args()
     os.chdir(ROOT)
     check_builder_layout()
+    check_newc()
+    check_store_layouts()
+    check_replay()
+    if args.focused:
+        print("PASS builder layout, newc, store layouts and replay")
+        return 0
     tools = find_tools()
     kernels = verify_inputs()
     manager_kernel = KERNELS["store"][0] / "arch/arm/boot/zImage"

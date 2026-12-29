@@ -100,6 +100,24 @@ fatal() {
     exit 1
 }
 
+# Both supported layouts reserve exactly 8 KiB ahead of the filesystem.
+valid_store_layout() {
+    case "$P1_DEV" in
+        /dev/mmcblk0p1) [ "$STORE_DEV" = /dev/mmcblk0p10 ] || return 1 ;;
+        /dev/vdb) [ "$STORE_DEV" = /dev/vda ] || return 1 ;;
+        *) return 1 ;;
+    esac
+    [ "$STORE_OFFSET" = 8192 ]
+}
+
+store_has_room() {
+    local sectors
+    read -r sectors < "/sys/class/block/${STORE_DEV#/dev/}/size" || return 1
+    valid_uint "$sectors" || return 1
+    # sysfs reports 512-byte sectors. Require a full block past the prefix.
+    [ "$sectors" -ge $(( (STORE_OFFSET + 4096) / 512 )) ]
+}
+
 load_config() {
     local k v
     STORE_DEV=""; STORE_OFFSET=""; STORE_MOUNT=""; LIMIT=""
@@ -128,17 +146,13 @@ load_config() {
             *) return 1 ;;
         esac
     done < /tmp/records
-    case "$STORE_DEV" in /dev/*) ;; *) return 1 ;; esac
-    valid_rel_path "${STORE_DEV#/}" && valid_uint "$STORE_OFFSET" || return 1
+    valid_store_layout || return 1
     case "$STORE_MOUNT" in /mnt/?*) ;; *) return 1 ;; esac
     valid_rel_path "${STORE_MOUNT#/}" || return 1
     valid_small "$LIMIT" && [ "$LIMIT" -ge 1 ] && [ "$LIMIT" -le 9 ] || return 1
     valid_rel_path "$STATE_FILE" || return 1
     valid_rel_path "$REQUEST_FILE" || return 1
     valid_rel_path "$TARGET_CONFIG" || return 1
-    case "$P1_DEV" in /dev/*) ;; *) return 1 ;; esac
-    valid_rel_path "${P1_DEV#/}" || return 1
-    [ "$P1_DEV" != "$STORE_DEV" ] || return 1
     valid_p1_bytes "$P1_BYTES" || return 1
     valid_p1_offset "$STOCK_KERNEL_OFFSET" || return 1
     valid_p1_offset "$STOCK_INITRD_OFFSET" || return 1
@@ -176,6 +190,7 @@ store_close() {
 
 store_open_rw() {
     mkdir -p "$STORE_MOUNT" || return 1
+    store_has_room || return 1
     losetup -o "$STORE_OFFSET" "$LOOP_DEV" "$STORE_DEV" 2>"$STORE_ERR" || return 1
     attached=1
     if mount -t ext4 -o rw "$LOOP_DEV" "$STORE_MOUNT" 2>>"$STORE_ERR"; then
