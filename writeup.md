@@ -190,7 +190,7 @@ I am not totally certain what actually happened, but my running theory is that t
 
 The biggest risk I took here was flashing a kernel that has never been run on device before, built with a different toolchain than the stock Amazon one. To get the dual boot mechanism working, I needed a kernel with `kexec` enabled, so I re-built a kernel myself. This kernel was quite different than the stock kernel:
 
-- The source wasn't available for the kernel I was building, so I built the from the closest GPL release (5.20.3.0.1, build 4996000002). 
+- The source wasn't available for the kernel I was building, so I built from the closest GPL release (5.20.3.0.1, build 4996000002).
 - The new kernel was compiled with a few different flags: `CONFIG_KEXEC=y` (plus its auto-selected `ATAGS_PROC`, `CRASH_CORE`, `KEXEC_CORE`). 
 - Compiled on a different toolchain (in short, different compilers emit different source code which can make the same kernel source + config have different binaries)
 - The custom kernel never ran on hardware either, so it's possible that some driver, memory, or power config wasn't set correctly either (or something else I have no idea here).
@@ -214,7 +214,7 @@ For the Kindle, and most other devices, the chain of trust in the boot sequence 
 HW Trust Anchor -> Bootloader -> Kernel -> Userspace
 ```
 
-Experiment #1 (where I updated `initramfs`) showed that the bootloader would boot a modified FIT image. This proves we were able to bypass bootloader verification. It's pretty likely that any secure boot mode (such as UEFI boot) would've caught this change. I'm pretty confident that the only authentication and verification of the boot image happens in the boot loader, which we were able to bypass using the CVE described above.
+Experiment #1 (where I updated `initramfs`) showed that the bootloader would boot a modified FIT image. This proves we were able to bypass bootloader verification. It's pretty likely that any secure boot mode (such as UEFI boot) would've caught this change. I'm pretty confident that the only authentication and verification of the boot image happens in the bootloader, which we were able to bypass using the CVE described above.
 
-`dm-verity` is outside of the boot sequence. `dm-verity` is a Linux kernel feature that verifes the integrity of the blocks on a block device. It's enabled after the kernel boots, and wasn't enabled on the partition that contains the kernel (meaning we could modify the blocks directly). On the PW7, it's only enabled on the "rootfs" partition which remained unmodified.
+`dm-verity` is outside of the boot sequence. `dm-verity` is a Linux kernel feature that verifies the integrity of the blocks on a block device. It's enabled after the kernel boots, and wasn't enabled on the partition that contains the kernel (meaning we could modify the blocks directly). On the PW7, it's only enabled on the "rootfs" partition which remained unmodified.
 
