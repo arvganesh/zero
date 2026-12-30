@@ -10,7 +10,7 @@ if not __package__:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from qemu import display_map, irq_map, lid_map, panel_power_map, touch_map
+from qemu import display_map, irq_map, lid_map, panel_power_map, radio_map, touch_map
 from qemu.inspect_ao5 import check_region, reservations
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +30,7 @@ GAPS = {
                 "The virtual book card overlaps stock data. Real controller ownership and the physical partition tables remain unverified."),
     "usb": ("USB ECM in simulation, including a one-shot import while reading and recovery from a stalled transfer",
             "Physical MTU3 setup, enumeration, cable events and filesystem ownership are unverified."),
-    "wifi": ("Offline TCP loopback only",
+    "wifi": ("Offline TCP over paired Ethernet queues with ARP and IPv4",
              "MediaTek connectivity, radio power, firmware loading and network association are unverified."),
     "charging": ("Mac battery indicator and virtual BD71828 telemetry",
                  "Native charger control, fuel gauge, thermal limits and charging during sleep remain unverified."),
@@ -206,6 +206,7 @@ def report(tree=CAPTURE):
     except (ValueError, subprocess.CalledProcessError):
         status = "invalid"
     return dict(ready=False, capture=status, dtb_unreserved_bytes=excess, interrupt_route=interrupts,
+                saved_radio_inventory=radio_map.saved_inventory(),
                 display_route=route, panel_power_route=panel_power, touch_route=touch, lid_route=lid,
                 checks={name: dict(captured=captured.get(name, False), model=model,
                                    gap=gap, verified=False)

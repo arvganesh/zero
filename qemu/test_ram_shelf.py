@@ -1,4 +1,5 @@
 """Host packing, trace coverage and cross-boot native reader tests."""
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -9,6 +10,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import amaro
+from qemu.test_native_faults import reader_dtb
 from qemu import native_image, persistence, ram_shelf as shelf, readiness
 
 
@@ -50,17 +52,20 @@ class Packing(unittest.TestCase):
                     readiness.trace_counts(path)
 
 
-@unittest.skipUnless(sys.platform == "darwin" and amaro.LIVE_DTB.is_file(), "Requires Mac and saved AO5 DTB")
+@unittest.skipUnless(sys.platform == "darwin" and
+                     (amaro.LIVE_DTB.is_file() or os.getenv("ZERO_SYNTHETIC_DTB") == "1"),
+                     "Requires Mac and saved AO5 DTB or ZERO_SYNTHETIC_DTB=1")
 class DisklessReader(unittest.TestCase):
     def test_checkpoints_across_storage_modes(self):
         amaro.OUT.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=amaro.OUT) as root:
+            dtb = reader_dtb(root)
             profile = Path(root) / "profile"
             for run, diskless, keys in [(0, True, b"rnbznq"), (1, False, b"rnq"), (2, True, b"rq")]:
                 guest = Path(root) / f"reader-{run}"
                 guest.mkdir()
                 with persistence.profile(profile) as session:
-                    args = amaro.reading_room(guest, amaro.LIVE_DTB, amaro.DEMO_SHELF,
+                    args = amaro.reading_room(guest, dtb, amaro.DEMO_SHELF,
                                               state=session, ram_shelf=diskless)
                     self.assertEqual("-drive" in args, not diskless)
                     if diskless:

@@ -1,16 +1,18 @@
 #![no_std]
 #![forbid(unsafe_code)]
-//! Offline transport probe. Two smoltcp sockets communicate entirely in RAM.
+//! Offline Ethernet catalog exchange and Bluetooth H4 version transaction.
 
+pub mod bluetooth;
+pub mod ethernet;
+
+use ethernet::Port;
 use smoltcp::{
     iface::{Config, Interface, SocketSet},
-    phy::{self, Device, DeviceCapabilities, Medium},
     socket::tcp,
     time::Instant,
-    wire::{HardwareAddress, IpAddress, IpCidr},
+    wire::{EthernetAddress, HardwareAddress, IpAddress, IpCidr},
 };
 
-const MTU: usize = 576;
 const WINDOW: usize = 96;
 const GET: &[u8] = b"GET /catalog.json HTTP/1.0\r\nAccept: application/opds+json\r\n\r\n";
 const FIXTURE: &[u8] = br#"{"metadata":{"title":"Zero"},"publications":[{"metadata":{"title":"The Crossing"},"links":[{"rel":"http://opds-spec.org/acquisition","href":"books/crossing.epub","type":"application/epub+zip"}]}]}"#;
@@ -35,58 +37,42 @@ pub struct Receipt<'a> {
     pub packets: usize,
 }
 
-struct Packet {
-    bytes: [u8; MTU],
-    len: usize,
-}
-
-impl phy::RxToken for Packet {
-    fn consume<R, F: FnOnce(&[u8]) -> R>(self, read: F) -> R {
-        read(&self.bytes[..self.len])
-    }
-}
-
-// A single packet at a time. Taking a receive token frees space for its reply.
 #[derive(Default)]
 struct Link {
-    pending: Option<Packet>,
     packets: usize,
     drop_packets: bool,
+    #[cfg(test)]
+    arp: usize,
+    #[cfg(test)]
+    disconnect_after_first_read: bool,
 }
 
-impl phy::TxToken for &mut Link {
-    fn consume<R, F: FnOnce(&mut [u8]) -> R>(self, len: usize, write: F) -> R {
-        let mut frame = Packet {
-            bytes: [0; MTU],
-            len,
-        };
-        let result = write(&mut frame.bytes[..len]);
-        self.packets += 1;
-        if !self.drop_packets {
-            self.pending = Some(frame);
+impl Link {
+    fn relay(&mut self, from: &mut Port, to: &mut Port) -> Result<(), Error> {
+        if to.can_accept()
+            && let Some(frame) = from.take_tx()
+        {
+            self.packets += 1;
+            #[cfg(test)]
+            if frame.bytes()[12..14] == [8, 6] {
+                self.arp += 1;
+            }
+            if !self.drop_packets {
+                to.inject(frame.bytes()).map_err(|_| Error::Socket)?;
+            }
         }
-        result
+        Ok(())
     }
 }
 
-impl Device for Link {
-    type RxToken<'a> = Packet;
-    type TxToken<'a> = &'a mut Self;
-
-    fn receive(&mut self, _: Instant) -> Option<(Packet, &mut Self)> {
-        Some((self.pending.take()?, self))
-    }
-
-    fn transmit(&mut self, _: Instant) -> Option<&mut Self> {
-        self.pending.is_none().then_some(self)
-    }
-
-    fn capabilities(&self) -> DeviceCapabilities {
-        let mut caps = DeviceCapabilities::default();
-        caps.medium = Medium::Ip;
-        caps.max_transmission_unit = MTU;
-        caps
-    }
+fn endpoint(port: &mut Port, id: u8) -> Result<Interface, Error> {
+    let mac = EthernetAddress([2, 0, 0, 0, 0, id]);
+    let config = Config::new(HardwareAddress::Ethernet(mac));
+    let mut iface = Interface::new(config, port, Instant::from_millis(0));
+    let addr = IpAddress::v4(192, 0, 2, id);
+    let mut configured = false;
+    iface.update_ip_addrs(|addrs| configured = addrs.push(IpCidr::new(addr, 24)).is_ok());
+    configured.then_some(iface).ok_or(Error::Socket)
 }
 
 // Intentionally accepts just the fixture's HTTP profile. Check the complete
@@ -153,30 +139,26 @@ fn encode<'a>(input: &[u8], frame: &'a mut [u8; MAX_REPLY]) -> Result<&'a [u8], 
 }
 
 fn exchange<'a>(reply: &[u8], out: &'a mut [u8], link: &mut Link) -> Result<Receipt<'a>, Error> {
-    let addr = IpAddress::v4(127, 0, 0, 1);
-    let config = Config::new(HardwareAddress::Ip);
-    let mut iface = Interface::new(config, link, Instant::from_millis(0));
-    let mut configured = false;
-    iface.update_ip_addrs(|addrs| configured = addrs.push(IpCidr::new(addr, 8)).is_ok());
-    if !configured {
-        return Err(Error::Socket);
-    }
-
-    let mut storage: [_; 2] = Default::default();
+    let (mut local, mut remote) = (Port::default(), Port::default());
+    let mut iface = endpoint(&mut local, 1)?;
+    let mut peer_iface = endpoint(&mut remote, 2)?;
+    let mut storage: [_; 1] = Default::default();
+    let mut peer_storage: [_; 1] = Default::default();
+    let mut peer_sockets = SocketSet::new(&mut peer_storage[..]);
     let mut buffers = [[0u8; WINDOW]; 4];
     let [client_rx, client_tx, server_rx, server_tx] = buffers
         .each_mut()
         .map(|bytes| tcp::SocketBuffer::new(&mut bytes[..]));
     let mut sockets = SocketSet::new(&mut storage[..]);
     let client = sockets.add(tcp::Socket::new(client_rx, client_tx));
-    let server = sockets.add(tcp::Socket::new(server_rx, server_tx));
-    sockets
+    let server = peer_sockets.add(tcp::Socket::new(server_rx, server_tx));
+    peer_sockets
         .get_mut::<tcp::Socket>(server)
         .listen(80)
         .map_err(|_| Error::Socket)?;
     sockets
         .get_mut::<tcp::Socket>(client)
-        .connect(iface.context(), (addr, 80), 49152)
+        .connect(iface.context(), (IpAddress::v4(192, 0, 2, 2), 80), 49152)
         .map_err(|_| Error::Socket)?;
 
     let mut request = [0; GET.len()];
@@ -184,8 +166,10 @@ fn exchange<'a>(reply: &[u8], out: &'a mut [u8], link: &mut Link) -> Result<Rece
     let (mut sent, mut received, mut replied, mut used) = (0, 0, 0, 0);
     for tick in 0..2_000 {
         let now = Instant::from_millis(tick * 5);
-        iface.poll_ingress_single(now, link, &mut sockets);
-        iface.poll_egress(now, link, &mut sockets);
+        iface.poll(now, &mut local, &mut sockets);
+        link.relay(&mut local, &mut remote)?;
+        peer_iface.poll(now, &mut remote, &mut peer_sockets);
+        link.relay(&mut remote, &mut local)?;
 
         let reader = sockets.get_mut::<tcp::Socket>(client);
         if sent < GET.len() && reader.can_send() {
@@ -198,6 +182,10 @@ fn exchange<'a>(reply: &[u8], out: &'a mut [u8], link: &mut Link) -> Result<Rece
             used += reader
                 .recv_slice(&mut response[used..])
                 .map_err(|_| Error::Socket)?;
+            #[cfg(test)]
+            if link.disconnect_after_first_read && used > 0 {
+                link.drop_packets = true;
+            }
         }
         if sent == GET.len() && !reader.may_recv() {
             let body = catalog(&response[..used])?;
@@ -209,7 +197,7 @@ fn exchange<'a>(reply: &[u8], out: &'a mut [u8], link: &mut Link) -> Result<Rece
             });
         }
 
-        let peer = sockets.get_mut::<tcp::Socket>(server);
+        let peer = peer_sockets.get_mut::<tcp::Socket>(server);
         if peer.can_recv() {
             if received == GET.len() {
                 return Err(Error::UnexpectedRequest);
@@ -272,6 +260,15 @@ mod tests {
     }
 
     #[test]
+    fn catalog_resolves_the_peer_over_arp() {
+        let mut link = Link::default();
+        let mut frame = [0; MAX_REPLY];
+        let reply = encode(FIXTURE, &mut frame).unwrap();
+        exchange(reply, &mut [0; MAX_CATALOG], &mut link).unwrap();
+        assert_eq!(link.arp, 2);
+    }
+
+    #[test]
     fn no_link_times_out() {
         let mut link = Link {
             drop_packets: true,
@@ -282,6 +279,20 @@ mod tests {
             Err(Error::Timeout)
         );
         assert!(link.packets > 1);
+    }
+
+    #[test]
+    fn lost_link_after_partial_response_keeps_output_untouched() {
+        let mut link = Link {
+            disconnect_after_first_read: true,
+            ..Default::default()
+        };
+        let mut frame = [0; MAX_REPLY];
+        let reply = encode(FIXTURE, &mut frame).unwrap();
+        let mut out = [0xa5; MAX_CATALOG];
+        assert_eq!(exchange(reply, &mut out, &mut link), Err(Error::Timeout));
+        assert!(link.drop_packets);
+        assert_eq!(out, [0xa5; MAX_CATALOG]);
     }
 
     #[test]

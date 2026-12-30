@@ -65,6 +65,8 @@ docs/low-battery.md qemu/test_low_battery.py qemu/battery.py qemu/test_battery.p
 qemu/native_image.py qemu/test_native_image.py qemu/readiness_hw.py qemu/test_readiness_hw.py
 qemu/exchange.py qemu/test_exchange.py docs/exchange.md qemu/catalog.py qemu/test_catalog.py
 net/.gitignore net/Cargo.toml net/Cargo.lock net/src/lib.rs net/README.md net/examples/catalog.rs
+net/src/ethernet.rs net/src/bluetooth.rs net/examples/bluetooth.rs
+qemu/radio_map.py qemu/test_radio_map.py docs/radios.md docs/updates.md docs/recovery.md
 stock/arm32/build.py stock/arm32/main.rs stock/arm32/Cargo.toml stock/arm32/Cargo.lock
 stock/arm32/check.sh stock/arm32/report.py stock/arm32/test_report.py
 stock/arm32/private_file.py stock/arm32/test_private_file.py stock/arm32/gpt.py stock/arm32/test_gpt.py

@@ -26,8 +26,10 @@ pub(super) fn wait_irq() -> u32 {
 }
 
 pub(super) fn eoi(id: u32) {
+    // Publish peripheral cleanup even when a timed-out DMA transfer
+    // delivered no interrupt to release.
+    barrier();
     if id != TIMEOUT {
-        barrier();
         // SAFETY: SVC 10 releases the interrupt after deasserting the source.
         unsafe { asm!("svc #10", in("r0") id, options(nostack)) }
     }

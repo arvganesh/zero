@@ -1,0 +1,125 @@
+#!/bin/busybox sh
+# Stock and experimental payload fixture for QEMU virt.
+set -u
+export PATH=/bin:/sbin
+
+/bin/busybox --install -s /bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+mount -t tmpfs -o size=16m tmpfs /tmp || exit 1
+
+STATE_DEV=/dev/vda
+STATE_SIZE=512
+STATE_MAGIC=INKLAB-BOOTMGR-1
+
+valid_small() {
+    case "$1" in
+        0|[1-9]|[1-9][0-9]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+read_state() {
+    magic="" t_mode=normal t_attempts=0 t_limit=3 t_trigger=off t_window=2
+    mode=normal; attempts=0; limit=3; trigger=off; window=2
+    rm -f /tmp/state.block /tmp/state.raw
+    if ! dd if="$STATE_DEV" of=/tmp/state.block bs=512 count=1 2>/dev/null; then
+        return 0
+    fi
+    if ! tr '\000' '\n' < /tmp/state.block > /tmp/state.raw 2>/dev/null; then
+        return 0
+    fi
+    while IFS='=' read -r k v; do
+        case "$k" in
+            magic)
+                [ "$v" = "$STATE_MAGIC" ] && magic="$v"
+                ;;
+            mode)
+                case "$v" in normal|safe) t_mode="$v" ;; esac
+                ;;
+            attempts)
+                valid_small "$v" && t_attempts="$v"
+                ;;
+            limit)
+                valid_small "$v" && t_limit="$v"
+                ;;
+            trigger)
+                case "$v" in on|off) t_trigger="$v" ;; esac
+                ;;
+            window)
+                valid_small "$v" && t_window="$v"
+                ;;
+        esac
+    done < /tmp/state.raw
+    if [ "$magic" = "$STATE_MAGIC" ] &&
+       [ "$t_limit" -ge 1 ] && [ "$t_limit" -le 9 ] &&
+       [ "$t_attempts" -ge 0 ] && [ "$t_attempts" -le 99 ] &&
+       [ "$t_window" -ge 1 ] && [ "$t_window" -le 60 ]; then
+        mode=$t_mode; attempts=$t_attempts; limit=$t_limit
+        trigger=$t_trigger; window=$t_window
+    fi
+}
+
+write_state() {
+    text="magic=$STATE_MAGIC
+mode=$mode
+attempts=$attempts
+limit=$limit
+trigger=$trigger
+window=$window
+"
+    printf '%s' "$text" > /tmp/state.new || return 1
+    pad=$((STATE_SIZE - ${#text}))
+    if [ "$pad" -gt 0 ]; then
+        dd if=/dev/zero bs=1 count="$pad" 2>/dev/null >> /tmp/state.new || return 1
+    fi
+    if [ "$(wc -c < /tmp/state.new)" -ne "$STATE_SIZE" ]; then
+        return 1
+    fi
+    dd if=/tmp/state.new of="$STATE_DEV" bs=512 count=1 conv=notrunc,fsync 2>/dev/null || return 1
+    sync
+    return 0
+}
+
+state_line() {
+    echo "mode=$mode attempts=$attempts limit=$limit trigger=$trigger window=$window"
+}
+
+role=stock
+set -f
+read -r cmdline < /proc/cmdline
+for arg in $cmdline; do
+    case "$arg" in
+        bootmgr.role=stock|bootmgr.role=target) role=${arg#*=} ;;
+    esac
+done
+
+mark=ok
+read_state
+if [ "$role" = target ]; then
+    echo "BOOTMGR_TARGET_STATE stage=before $(state_line)"
+    if [ -e /etc/target-fail ]; then
+        mark=fail
+    else
+        attempts=0
+        if write_state; then
+            echo "BOOTMGR_TARGET_STATE stage=after $(state_line)"
+            echo "BOOTMGR_TARGET_SAVED"
+        else
+            echo "BOOTMGR_TARGET_STATE_FAILED reason=write"
+            mark=fail
+        fi
+    fi
+fi
+
+echo "BOOTMGR_TARGET role=$role mark=$mark"
+if [ "$mark" = ok ]; then
+    echo BOOTMGR_TARGET_DONE
+else
+    echo BOOTMGR_TARGET_FAILED
+fi
+sync
+poweroff -f
+sleep 2
+exit 0

@@ -1,6 +1,7 @@
 """Direct-load the native reader in QEMU with disposable card fixtures only."""
 from pathlib import Path
 import json
+import os
 import socket
 import struct
 import subprocess
@@ -128,6 +129,16 @@ DTS = """
        if name == "pipeline_region" else "")
     + ("" if any(lo <= a < b <= hi for lo, hi in ram_map.BANKS) else "no-map;") + " };"
     for name, (a, b) in ram_map.STATIC.items()))
+
+
+def reader_dtb(folder):
+    """Opt into the synthetic AO5 tree for reader and scheduler tests only."""
+    if os.getenv("ZERO_SYNTHETIC_DTB") != "1":
+        return amaro.LIVE_DTB
+    dtb = Path(folder) / "synthetic.dtb"
+    subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", dtb],
+                   input=DTS.encode(), check=True)
+    return dtb
 
 
 def records():

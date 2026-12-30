@@ -111,14 +111,12 @@ impl Window {
         }
     }
 
-    fn replace(&mut self, page: u32, speculative: bool) -> usize {
-        let slot = page as usize % self.slots;
+    fn replace(&mut self, slot: usize, page: u32, speculative: bool) {
         let old = self.entries[slot];
         self.stats.wasted += u32::from(old.speculative);
         self.stats.renders += 1;
         self.stats.predicted += u32::from(speculative);
         self.entries[slot] = Entry { page, speculative };
-        slot
     }
 
     /// The caller must fill a new buffer before handing it off. Never reuse a
@@ -160,62 +158,61 @@ impl Window {
             self.stats.used += u32::from(self.entries[slot].speculative);
             self.entries[slot].speculative = false;
         } else {
-            self.replace(page, false);
+            self.replace(slot, page, false);
         }
         Turn { slot, hit }
     }
 
     /// Query without mutating. A queued prefetch can be abandoned between pages.
     pub fn candidate(&self) -> Option<u32> {
+        self.next_missing().map(|(_, page)| page)
+    }
+
+    fn next_missing(&self) -> Option<(usize, u32)> {
         if self.current == 0 {
             return None;
         }
-        let direction = if self.policy == Policy::Smart {
-            self.forecast
-        } else if self.stride < 0 {
-            -1
-        } else {
-            1
+        let missing = |page: u32| {
+            let slot = page as usize % self.slots;
+            (self.entries[slot].page != page).then_some((slot, page))
         };
-        let (forward, back) = match self.policy {
+        let direction = if self.stride < 0 { -1 } else { 1 };
+        let (step, forward, back) = match self.policy {
             Policy::Demand => return None,
             Policy::Ahead => {
                 return (self.current < self.pages)
                     .then_some(self.current + 1)
-                    .filter(|&p| self.missing(p));
+                    .and_then(missing);
             }
-            // One prediction after a unit step. A chapter jump suspends speculation.
-            Policy::Adaptive if self.streak == 0 => return None,
-            Policy::Adaptive => (1, 0),
             Policy::Smart if self.forecast == 0 => return None,
-            Policy::Smart => (1, 0),
-            Policy::Symmetric => (self.slots / 2, self.slots / 2),
-            // Ease into a larger lead. Recent pages naturally remain in the ring.
-            Policy::Directional if self.streak == 0 => return None,
-            Policy::Directional => (self.streak.min((self.slots - 1) * 2 / 3), 0),
+            Policy::Smart => (self.forecast, 1, 0),
+            Policy::Symmetric => (direction, self.slots / 2, self.slots / 2),
+            // A chapter jump suspends speculation for both stride-based policies.
+            Policy::Adaptive | Policy::Directional if self.streak == 0 => return None,
+            Policy::Adaptive => (direction, 1, 0),
+            Policy::Directional => (direction, self.streak.min((self.slots - 1) * 2 / 3), 0),
         };
-        for (sign, count) in [(direction, forward), (-direction, back)] {
-            for offset in 1..=count {
-                if let Some(p) = self.current.checked_add_signed(sign * offset as i32)
-                    && p != 0
-                    && p <= self.pages
-                    && self.missing(p)
-                {
-                    return Some(p);
+        for (sign, count) in [(step, forward), (-step, back)] {
+            let mut page = self.current;
+            for _ in 0..count {
+                // Each step starts on a valid page and moves by exactly one.
+                page = page.wrapping_add_signed(sign);
+                if page == 0 || page > self.pages {
+                    break;
+                }
+                if let Some(candidate) = missing(page) {
+                    return Some(candidate);
                 }
             }
         }
         None
     }
 
-    fn missing(&self, page: u32) -> bool {
-        self.entries[page as usize % self.slots].page != page
-    }
-
     /// Reserve one speculative buffer for immediate, synchronous rendering.
     pub fn prefetch(&mut self) -> Option<(usize, u32)> {
-        let page = self.candidate()?;
-        Some((self.replace(page, true), page))
+        let (slot, page) = self.next_missing()?;
+        self.replace(slot, page, true);
+        Some((slot, page))
     }
 }
 
@@ -266,6 +263,20 @@ mod tests {
     }
 
     #[test]
+    fn symmetric_search_switches_sides_at_book_edges() {
+        let last = i32::MAX as u32 - 1;
+        let mut w = Window::new(7, Policy::Symmetric, last);
+        for (page, expected) in [(last, [last - 1, last - 2, last - 3]), (1, [2, 3, 4])] {
+            w.turn(page);
+            for next in expected {
+                assert_eq!(w.candidate(), Some(next));
+                assert_eq!(w.prefetch(), Some((next as usize % 7, next)));
+            }
+            assert_eq!(w.candidate(), None);
+        }
+    }
+
+    #[test]
     fn exhaustive_window_invariants() {
         for slots in (3..=MAX).step_by(2) {
             for policy in [
@@ -288,7 +299,9 @@ mod tests {
                         };
                         let t = w.turn(p);
                         for n in 0..=slots {
-                            let Some((s, q)) = w.prefetch() else { break };
+                            let predicted = w.candidate().map(|page| (page as usize % slots, page));
+                            assert_eq!(w.prefetch(), predicted);
+                            let Some((s, q)) = predicted else { break };
                             assert!(n < slots && (1..=pages).contains(&q) && s != t.slot);
                         }
                         assert_eq!(w.resident(t.slot), (p, false));

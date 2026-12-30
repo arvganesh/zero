@@ -96,7 +96,6 @@ fn transfer(reg: u8) -> Option<[u8; REPORT_LEN]> {
     bus(0x08, 0);
     bus(0x0c, result);
     write(DMA + 8, 0);
-    barrier();
     eoi(id);
     if id != I2C_IRQ || result != 1 || status() != 0 || read(DMA + 8) != 0 {
         return None;

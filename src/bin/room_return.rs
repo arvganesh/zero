@@ -22,7 +22,7 @@ fn draw(ink: &mut Ink, dark: bool, restarting: bool, unsaved: bool) {
         (PAPER, BLACK, GRAY)
     };
     if restarting {
-        ink.0.fill(paper);
+        ink.frame.fill(paper);
         ink.book(636, 712, 49, text);
         ink.center(636, 858, HEAD, "Restarting…", text);
         ink.center(
@@ -34,7 +34,7 @@ fn draw(ink: &mut Ink, dark: bool, restarting: bool, unsaved: bool) {
         );
         return;
     }
-    for pixel in ink.0.iter_mut() {
+    for pixel in ink.frame.iter_mut() {
         *pixel = (*pixel >> 2) + if dark { 0 } else { 128 };
     }
     ink.rect(140, 558, 992, 580, text);
@@ -73,7 +73,7 @@ fn draw(ink: &mut Ink, dark: bool, restarting: bool, unsaved: bool) {
 fn present(device: &mut Reader, dark: bool, restarting: bool, unsaved: bool) {
     // SAFETY: the last Home or confirmation frame has finished. Only the
     // reader owns slot zero until accept submits it to the panel.
-    let mut ink = Ink(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+    let mut ink = Ink::new(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
     draw(&mut ink, dark, restarting, unsaved);
     device.accept(0);
     device.complete();

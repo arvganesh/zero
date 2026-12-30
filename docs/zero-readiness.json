@@ -235,6 +235,25 @@
         "system_wake_verified": false
       }
     },
+    "saved_radio_inventory": {
+      "csv": {
+        "stock": "matched",
+        "live": "matched"
+      },
+      "profile": {
+        "btif": {
+          "controller": 285261824,
+          "tx_dma": 285213824,
+          "rx_dma": 285213952
+        },
+        "wifi": 402653184,
+        "shared_windows": 10,
+        "reserved_bytes": 4194304,
+        "sdio_enabled": false,
+        "hardware_tested": false
+      },
+      "hardware_ready": false
+    },
     "checks": {
       "startup": {
         "captured": true,
@@ -274,7 +293,7 @@
       },
       "wifi": {
         "captured": true,
-        "model": "Offline TCP loopback only",
+        "model": "Offline TCP over paired Ethernet queues with ARP and IPv4",
         "gap": "MediaTek connectivity, radio power, firmware loading and network association are unverified.",
         "verified": false
       },

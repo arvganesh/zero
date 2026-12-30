@@ -17,7 +17,7 @@ The transfer tests open temporary loopback-only listeners. The optional [phone a
 
 ## Review before sharing
 
-- [ ] Choose a project license and confirm copyright holders and contributor terms. No project-wide license is assigned automatically. The dependency notices cover those packages only.
+- [x] Project license: [MIT](LICENSE). The dependency notices in [THIRD_PARTY.md](THIRD_PARTY.md) cover those packages only.
 - [ ] Review [third-party notices](THIRD_PARTY.md) and the [rendering engine options](docs/engines.md). Revisit obligations before incorporating KOReader, CREngine or another library. Those projects are research references only.
 - [ ] Verify the package allowlist in package_source.py and inspect every archive entry. Exclude test kernels, native binaries, personal book content, serial numbers, build caches and local credentials. Use the standalone project directory as the future repository root.
 - [ ] Document support status and reporting contacts. Read [the security notes](SECURITY.md). Avoid claims about battery life, optical refresh latency or PW7 installation without matching hardware tests.

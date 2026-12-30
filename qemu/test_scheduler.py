@@ -7,14 +7,15 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import amaro
+from qemu.test_native_faults import reader_dtb
 from qemu import book_image
 
 
 class SchedulerBoot(unittest.TestCase):
     def test_recovery(self):
         amaro.OUT.mkdir(parents=True, exist_ok=True)
-        args = amaro.build(True, book=True, kernel_check=True)
         with tempfile.TemporaryDirectory() as tmp:
+            args = amaro.build(True, dtb=reader_dtb(tmp), book=True, kernel_check=True)
             card = Path(tmp) / "test.raw"
             book_image.create(card)
             proc = subprocess.run(args + book_image.drive(card) +

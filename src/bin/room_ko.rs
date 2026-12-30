@@ -207,7 +207,7 @@ const OPTIONS: [(&str, [&str; 4], [u32; 4]); 4] = [
 ];
 fn sheet_header(ink: &mut Ink, title: &str) {
     // Fade the last partial line instead of cutting through its glyphs.
-    for (i, row) in ink.0[835 * 1272..915 * 1272]
+    for (i, row) in ink.frame[835 * 1272..915 * 1272]
         .chunks_exact_mut(1272)
         .enumerate()
     {
@@ -335,7 +335,7 @@ fn choose_focus(x: u32, y: u32) -> u32 {
 // A native sheet over the current frame. Dismissing it copies the latest
 // published surface without sending a tap or refreshing the book in Linux.
 fn controls(ink: &mut Ink, loc: &Location, dark: bool, tools: Tools) {
-    for px in &mut ink.0[96 * 1272..820 * 1272] {
+    for px in &mut ink.frame[96 * 1272..820 * 1272] {
         *px = (*px as u16 * 3 / 5) as u8;
     }
     ink.rect(0, 820, 1272, 876, PAPER);
@@ -583,7 +583,7 @@ pub(super) fn open(
             && (failed || !visible || seq & 1 == 0)
         {
             // SAFETY: display slot zero is free after the previous complete.
-            let mut ink = Ink(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+            let mut ink = Ink::new(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
             let left = if visible && !failed {
                 word(8).load(Acquire) as i32
             } else {
@@ -610,7 +610,7 @@ pub(super) fn open(
                 unsafe {
                     core::ptr::copy_nonoverlapping(
                         0x50001000 as *const u8,
-                        ink.0.as_mut_ptr().add(offset),
+                        ink.frame.as_mut_ptr().add(offset),
                         SIZE - offset,
                     );
                 }
@@ -653,7 +653,7 @@ pub(super) fn open(
             }
             light::apply(*dark);
             if *dark {
-                for px in ink.0.iter_mut() {
+                for px in ink.frame.iter_mut() {
                     *px = 255 - *px;
                 }
             }

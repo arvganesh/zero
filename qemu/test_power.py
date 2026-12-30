@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import amaro
+from qemu.test_native_faults import reader_dtb
 
 
 class PowerTests(unittest.TestCase):
@@ -24,7 +25,8 @@ class PowerTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(dir=amaro.OUT)
         cls.addClassCleanup(temp.cleanup)
         cls.folder = Path(temp.name)
-        cls.args = amaro.reading_room(cls.folder, amaro.LIVE_DTB, amaro.DEMO_SHELF)
+        cls.dtb = reader_dtb(cls.folder)
+        cls.args = amaro.reading_room(cls.folder, cls.dtb, amaro.DEMO_SHELF)
         cls.args += ["-display", "none", "-qmp", "stdio", "-global",
                      "amaro-hwtcon.refresh-ns=100000000"]
 
@@ -206,7 +208,7 @@ class PowerTests(unittest.TestCase):
                   "-machine", "memory-backend=memory"]
         with patch("qemu.ko.accelerate.prepare", return_value=([], memory)), \
              patch("qemu.ko.service.guest", return_value=[]):
-            args = amaro.reading_room(directory, amaro.LIVE_DTB, amaro.DEMO_SHELF, ko=True)
+            args = amaro.reading_room(directory, self.dtb, amaro.DEMO_SHELF, ko=True)
         # A no-action timer lets icount skip to 90 virtual seconds even
         # while the closed cover disables the guest's own polling timer.
         args += ["-icount", "shift=0,sleep=off", "-display", "none", "-qmp", "stdio",
@@ -249,7 +251,7 @@ class PowerTests(unittest.TestCase):
         # own clock. Standby should repeat even after a charging update.
         directory = self.folder / "ko"
         directory.mkdir()
-        args = amaro.reading_room(directory, amaro.LIVE_DTB, amaro.DEMO_SHELF, ko=True)
+        args = amaro.reading_room(directory, self.dtb, amaro.DEMO_SHELF, ko=True)
         if "memory-backend=memory" not in args:
             self.skipTest("Independent guest clocks require the paired simulator")
         with self.boot("-icount", "shift=0,sleep=off", "-display", "none",
@@ -273,7 +275,7 @@ class PowerTests(unittest.TestCase):
     def test_ko_cancel(self):
         directory = self.folder / "ko-cancel"
         directory.mkdir()
-        args = amaro.reading_room(directory, amaro.LIVE_DTB, amaro.DEMO_SHELF, ko=True)
+        args = amaro.reading_room(directory, self.dtb, amaro.DEMO_SHELF, ko=True)
         with self.boot("-global", "amaro-touch.fault=bad-report", "-global", "amaro-touch.fault-on=4",
                        "-display", "none", "-qmp", "stdio", base=args):
             self.uart.sendall(b"r")
@@ -312,11 +314,15 @@ class PowerTests(unittest.TestCase):
             self.expect("POWER resumed")
 
     def test_background_events_keep_idle_deadline(self):
-        # Queue all inputs before launch so no host timing influences the
-        # virtual counter. The first four native waits surround three reports.
+        # The emulated 16550 normally accepts one byte per host poll. With
+        # sleep=off, the clock can skip 120 seconds between those polls.
+        # Enable its four-byte RX trigger for this test so all three reports
+        # and the command can arrive together. FCR is register 2, stride 4.
+        fifo = "loader,addr=0x11002008,data=0x41,data-len=4"
         trace = self.folder / "idle-timers"
         spec = "enable=arm_gt_cval_write,file=" + str(trace).replace(",", ",,")
-        with self.boot("-icount", "shift=0,sleep=off", "-trace", spec, keys=b"]}~r"):
+        with self.boot("-icount", "shift=0,sleep=off", "-device", fifo,
+                       "-trace", spec, keys=b"]}~r"):
             self.expect("POWER simulated Charging")
             self.expect("POWER simulated Unknown")
             self.expect("ROOM Read page=1")
@@ -345,6 +351,29 @@ class PowerTests(unittest.TestCase):
             self.expect("POWER standby idle")
             self.uart.sendall(b"nq")
             self.expect("POWER resumed")
+
+    def test_cover_close_before_queued_tap(self):
+        trace = self.folder / "panel-irqs"
+        spec = "enable=gicv3_icc_iar1_read,file=" + str(trace).replace(",", ",,")
+        with self.boot("-trace", spec, keys=b"r"):
+            self.expect("ROOM Read page=1 ")
+            # Both writeback IRQs (204) precede the 100 ms panel scan.
+            # Wait for them instead of guessing how long rendering takes.
+            target = trace.read_bytes().count(b"value 0xcc\n") + 2
+            self.uart.sendall(b"n")
+            deadline = time.monotonic() + 10
+            while trace.read_bytes().count(b"value 0xcc\n") < target:
+                if time.monotonic() >= deadline:
+                    self.fail("Page 2 did not reach panel writeback")
+                time.sleep(.002)
+            # The close byte must win over the tap queued behind it.
+            self.uart.sendall(b"{")
+            self.tap_right()
+            self.expect("ROOM Read page=2 ")
+            self.expect("POWER standby cover")
+            self.uart.sendall(b"}")
+            self.expect("POWER resumed")
+            self.uart.sendall(b"q")
 
 
 if __name__ == "__main__":

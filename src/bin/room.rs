@@ -351,7 +351,7 @@ impl State {
 
     fn draw(&self, v: &Volume, ink: &mut Ink, shelf: &Shelf, states: &[State]) {
         light::apply(self.dark);
-        ink.0.fill(PAPER);
+        ink.clear(self.dark);
         if self.screen == Read {
             self.reader(v, ink);
         } else {
@@ -421,11 +421,6 @@ impl State {
                 }
             }
         }
-        if self.dark {
-            for pixel in ink.0.iter_mut() {
-                *pixel = 255 - *pixel;
-            }
-        }
     }
     fn home(&self, v: &Volume, ink: &mut Ink, shelf: &Shelf, states: &[State]) {
         #[cfg(feature = "bellatrix-usb")]
@@ -436,10 +431,24 @@ impl State {
             ink.coast();
         } else {
             ink.rect(0, 139, 1272, 598, 238);
-            ink.rect(837, 240, 301, 398, 204);
-            ink.rect(824, 229, 303, 398, BLACK);
-            ink.rect(826, 231, 299, 394, PAPER);
-            library::cover(ink, v.disk, 813, 218, 1);
+            // A narrow page block behind the jacket, with a single cast shadow.
+            library::cover(ink, v.disk, 830, 240, 1);
+            for (offset, thickness, color) in [
+                (1, 12, PAPER),
+                (4, 2, RULE),
+                (8, 2, RULE),
+                (13, 2, BLACK),
+                (15, 10, 204),
+            ] {
+                ink.rect(
+                    1118 + offset,
+                    240 + offset,
+                    thickness,
+                    384 + thickness,
+                    color,
+                );
+                ink.rect(830 + offset, 624 + offset, 288, thickness, color);
+            }
             ink.rect(72, 616, 621, 2, RULE);
             ink.list(101, 675, GRAY);
             ink.text(151, 685, LABEL, "Chapters", BLACK);
@@ -458,59 +467,62 @@ impl State {
             },
             GRAY,
         );
+        // Give longer titles two lines before truncating, without allocating.
+        let mut title = v.title;
+        let mut baseline = 339;
+        if fitting_prefix(HERO, title, 660).len() == title.len() {
+            ink.text(68, baseline, HERO, title, BLACK);
+        } else {
+            let line = fitting_prefix(HEAD, title, 660);
+            if line.len() < title.len()
+                && let Some(space) = line.rfind(' ')
+            {
+                let (first, rest) = title.split_at(space + 1);
+                ink.text(70, 297, HEAD, first, BLACK);
+                title = rest;
+                baseline = 362;
+            }
+            ink.fit(70, baseline, HEAD, title, 660, BLACK);
+        }
         ink.fit(
-            68,
-            339,
-            if width(HERO, v.title) > 655 {
-                HEAD
-            } else {
-                HERO
-            },
-            v.title,
-            660,
-            BLACK,
-        );
-        ink.fit(
-            75,
-            401,
+            73,
+            baseline + 60,
             LABEL,
             if v.author.is_empty() {
                 "EPUB"
             } else {
                 v.author
             },
-            540,
+            if v.title == "The Crossing" { 540 } else { 660 },
             GRAY,
         );
-        ink.pill(72, 451, 342, 92, BLACK);
-        ink.text(
-            107,
-            509,
-            BOLD,
-            if self.opened || self.last_ko {
-                "Resume"
-            } else {
-                "Start reading"
-            },
-            PAPER,
-        );
-        ink.arrow(366, 497, 1, PAPER);
+        let progress = self.opened.then(|| (self.p, self.total(v)));
         #[cfg(feature = "ko-service")]
-        if self.last_ko {
+        let progress = if self.last_ko {
+            Some((self.ko.page as usize, self.ko.total as usize))
+        } else {
+            progress
+        };
+        let action = if progress.is_some() {
+            "Resume"
+        } else {
+            "Start reading"
+        };
+        let end = 72 + width(BOLD, action) + 132;
+        let mid = baseline + 158;
+        ink.pill(72, mid - 46, end - 72, 92, BLACK);
+        ink.text(107, mid + 12, BOLD, action, PAPER);
+        ink.arrow(end - 48, mid, 1, PAPER);
+        if let Some((page, total)) = progress {
+            let percent = page.min(total) * 100 / total.max(1);
+            let x = end + 32;
+            ink.rect(x, mid - 3, 100, 6, RULE);
+            ink.rect(x, mid - 3, percent as i32, 6, BLACK);
             ink.text(
-                455,
-                509,
+                x + 120,
+                mid + 12,
                 BOLD,
-                label!("{}%", self.ko.page * 100 / self.ko.total.max(1)).text(),
-                BLACK,
-            );
-        }
-        if self.opened && !self.last_ko {
-            ink.text(
-                455,
-                509,
-                BOLD,
-                label!("{}%", self.p * 100 / self.total(v)).text(),
+                label!("{}%", percent).text(),
                 BLACK,
             );
         }
@@ -864,7 +876,7 @@ fn read_book(
 
     loop {
         // SAFETY: reader owns display slot 0 until submission. Storage uses its own page.
-        let mut ink = Ink(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+        let mut ink = Ink::new(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
         // If an input action itself failed to load an anchor, discard
         // that incomplete edit. A render failure can retry the same page.
         let invalid_action = v.failed.get();

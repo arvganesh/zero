@@ -1,10 +1,12 @@
 # Zero
 
-[Engineering handoff](HANDOFF.md) · [Development plan](DEV_PLAN.md)
+[Engineering handoff](HANDOFF.md) · [Development plan](DEV_PLAN.md) · [PW7 kernel flash write-up](writeup.md)
 
 An offline reading room with an ARM32 Paperwhite guest and ARM64 benchmarks. The same Rust window policy allocates page slots in the browser, the ARM guests, and Linux. Each environment has its own display path.
 
 Open **[the reader and benchmark lab](Zero.html)** or **[the e-paper simulator](Zero-Simulator.html)** as a local file in a modern browser with WebAssembly. Both work offline and store their own books, positions, bookmarks and activity separately. **Do not flash the guest binaries to a Kindle.** See the [PW7 feasibility report](docs/hardware.md).
+
+The [PW7 kernel flash write-up](writeup.md) documents an attempt to boot a rebuilt Linux kernel on a Kindle Paperwhite (2026) via a U-Boot FIT signature bypass (CVE-2026-46728), including the kernel and initramfs modifications and the device ending in a non-booting state.
 
 ## Use your own books on the Mac
 
@@ -162,4 +164,4 @@ The microkernel has two cooperative tasks, fixed permissions and a shared read-o
 
 [Roadmap](DEV_PLAN.md) · [KOReader and engine research](docs/engines.md) · [Privacy and security](SECURITY.md) · [Source release checklist](CONTRIBUTING.md) · [Dependency notices](THIRD_PARTY.md)
 
-The project is private work in progress. No project-wide distribution license has been chosen.
+Released under the [MIT License](LICENSE).

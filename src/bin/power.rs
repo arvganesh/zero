@@ -352,8 +352,8 @@ fn cover(
         // SAFETY: no outstanding display submission. The reader owns slot 1
         // and holds no other reference to this range during drawing.
         let page = unsafe { &mut *FRAMES.cast::<inklab::Page>().add(1) };
-        let mut ink = Ink(page);
-        ink.0.fill(PAPER);
+        let mut ink = Ink::new(page);
+        ink.clear(false);
         // Keep the warning and the icon consistent even if the host
         // publishes a new reading while the cover is being drawn.
         let sample = reading();

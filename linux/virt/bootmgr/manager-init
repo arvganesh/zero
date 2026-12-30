@@ -1,0 +1,260 @@
+#!/bin/busybox sh
+# InkLab p1 boot-manager prototype (QEMU virt test fixture).
+# Boots stock by default and can kexec an experimental payload on serial trigger.
+set -u
+export PATH=/bin:/sbin
+
+/bin/busybox --install -s /bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+mount -t tmpfs -o size=16m tmpfs /tmp || exit 1
+
+STATE_DEV=/dev/vda
+STATE_SIZE=512
+STATE_MAGIC=INKLAB-BOOTMGR-1
+ZIMAGE_MAGIC_SHA256=9fc5bf3c8a6d33c54db99edfdcc9eef6e8d0b43e7bc6ca5058d481a48972db37
+
+valid_small() {
+    case "$1" in
+        0|[1-9]|[1-9][0-9]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+read_state() {
+    local magic="" t_mode=normal t_attempts=0 t_limit=3 t_trigger=off t_window=2
+    local k v
+    mode=normal; attempts=0; limit=3; trigger=off; window=2
+    state_source=default
+    rm -f /tmp/state.block /tmp/state.raw
+    if ! dd if="$STATE_DEV" of=/tmp/state.block bs=512 count=1 2>/dev/null; then
+        return 0
+    fi
+    if ! tr '\000' '\n' < /tmp/state.block > /tmp/state.raw 2>/dev/null; then
+        return 0
+    fi
+    while IFS='=' read -r k v; do
+        case "$k" in
+            magic)
+                [ "$v" = "$STATE_MAGIC" ] && magic="$v"
+                ;;
+            mode)
+                case "$v" in normal|safe) t_mode="$v" ;; esac
+                ;;
+            attempts)
+                valid_small "$v" && t_attempts="$v"
+                ;;
+            limit)
+                valid_small "$v" && t_limit="$v"
+                ;;
+            trigger)
+                case "$v" in on|off) t_trigger="$v" ;; esac
+                ;;
+            window)
+                valid_small "$v" && t_window="$v"
+                ;;
+        esac
+    done < /tmp/state.raw
+    if [ "$magic" = "$STATE_MAGIC" ] &&
+       [ "$t_limit" -ge 1 ] && [ "$t_limit" -le 9 ] &&
+       [ "$t_attempts" -ge 0 ] && [ "$t_attempts" -le 99 ] &&
+       [ "$t_window" -ge 1 ] && [ "$t_window" -le 60 ]; then
+        mode=$t_mode; attempts=$t_attempts; limit=$t_limit
+        trigger=$t_trigger; window=$t_window
+        state_source=disk
+    fi
+}
+
+write_state() {
+    local text pad
+    text="magic=$STATE_MAGIC
+mode=$mode
+attempts=$attempts
+limit=$limit
+trigger=$trigger
+window=$window
+"
+    printf '%s' "$text" > /tmp/state.new || return 1
+    pad=$((STATE_SIZE - ${#text}))
+    if [ "$pad" -gt 0 ]; then
+        dd if=/dev/zero bs=1 count="$pad" 2>/dev/null >> /tmp/state.new || return 1
+    fi
+    if [ "$(wc -c < /tmp/state.new)" -ne "$STATE_SIZE" ]; then
+        return 1
+    fi
+    dd if=/tmp/state.new of="$STATE_DEV" bs=512 count=1 conv=notrunc,fsync 2>/dev/null || return 1
+    sync
+    return 0
+}
+
+state_line() {
+    echo "mode=$mode attempts=$attempts limit=$limit trigger=$trigger window=$window"
+}
+
+fetch_payload() {
+    local prefix="$1" dest="$2" off size hash actual sz
+    eval "off=\${${prefix}_OFFSET} size=\${${prefix}_SIZE} hash=\${${prefix}_SHA256}"
+    if [ -z "${off:-}" ] || [ -z "${size:-}" ] || [ -z "${hash:-}" ]; then
+        return 1
+    fi
+    rm -f "$dest"
+    dd if="$STATE_DEV" of="$dest" bs=65536 iflag=skip_bytes,count_bytes \
+        skip="$off" count="$size" 2>/dev/null || return 1
+    sz=$(wc -c < "$dest") || return 1
+    [ "$sz" -eq "$size" ] || return 1
+    set -- $(sha256sum "$dest" 2>/dev/null)
+    actual="${1:-}"
+    [ "$actual" = "$hash" ]
+}
+
+valid_zimage() {
+    local f="$1" size magic
+    size=$(wc -c < "$f") || return 1
+    [ "$size" -ge 64 ] || return 1
+    magic=$(dd if="$f" bs=1 skip=36 count=4 2>/dev/null | sha256sum 2>/dev/null)
+    set -- $magic
+    [ "${1:-}" = "$ZIMAGE_MAGIC_SHA256" ]
+}
+
+kexec_load() {
+    local role="$1" k="$2" i="$3" rc
+    kexec -c -l "$k" --initrd="$i" --dtb=/tmp/virt.dtb \
+        --command-line="$cmdline_base bootmgr.role=$role" \
+        > "/tmp/kexec.$role.log" 2>&1
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "BOOTMGR_KEXEC_LOAD role=$role failed rc=$rc"
+        if [ -s "/tmp/kexec.$role.log" ]; then
+            sed "s/^/BOOTMGR_KEXEC_OUT role=$role /" "/tmp/kexec.$role.log"
+        fi
+        return 1
+    fi
+    echo "BOOTMGR_KEXEC_LOAD role=$role ok"
+    return 0
+}
+
+kexec_exec() {
+    local role="$1" rc
+    echo "BOOTMGR_KEXEC_EXEC role=$role"
+    kexec -c -e
+    rc=$?
+    echo "BOOTMGR_KEXEC_EXEC role=$role failed rc=$rc"
+    return 1
+}
+
+fatal() {
+    echo "BOOTMGR_FATAL no_bootable_payload"
+    sync
+    poweroff -f
+    sleep 2
+    exit 1
+}
+
+boot_stock() {
+    local reason="$1"
+    echo "BOOTMGR_DECISION select=stock reason=$reason"
+    if ! fetch_payload STOCK_KERNEL /tmp/stock.kernel ||
+       ! valid_zimage /tmp/stock.kernel; then
+        echo "BOOTMGR_STOCK_INVALID part=kernel"
+        fatal
+    fi
+    if ! fetch_payload STOCK_INITRD /tmp/stock.initrd; then
+        echo "BOOTMGR_STOCK_INVALID part=initrd"
+        fatal
+    fi
+    if ! kexec_load stock /tmp/stock.kernel /tmp/stock.initrd; then
+        fatal
+    fi
+    kexec_exec stock || fatal
+}
+
+boot_target() {
+    local reason="$1"
+    echo "BOOTMGR_DECISION select=target reason=$reason"
+    if ! fetch_payload TARGET_KERNEL /tmp/target.kernel ||
+       ! valid_zimage /tmp/target.kernel; then
+        echo "BOOTMGR_TARGET_INVALID part=kernel"
+        echo "BOOTMGR_FALLBACK select=stock reason=target_invalid"
+        boot_stock target_invalid
+        return
+    fi
+    if ! fetch_payload TARGET_INITRD /tmp/target.initrd; then
+        echo "BOOTMGR_TARGET_INVALID part=initrd"
+        echo "BOOTMGR_FALLBACK select=stock reason=target_invalid"
+        boot_stock target_invalid
+        return
+    fi
+    attempts=$((attempts + 1))
+    if write_state; then
+        echo "BOOTMGR_STATE_SAVE $(state_line)"
+    else
+        echo "BOOTMGR_STATE_FAILED reason=target_attempt"
+        echo "BOOTMGR_FALLBACK select=stock reason=state_write_failed"
+        boot_stock state_write_failed
+        return
+    fi
+    if ! kexec_load target /tmp/target.kernel /tmp/target.initrd; then
+        echo "BOOTMGR_TARGET_LOAD_FAILED attempts=$attempts"
+        echo "BOOTMGR_FALLBACK select=stock reason=target_load_failed"
+        boot_stock target_load_failed
+        return
+    fi
+    if ! kexec_exec target; then
+        echo "BOOTMGR_FALLBACK select=stock reason=target_exec_failed"
+        boot_stock target_exec_failed
+    fi
+}
+
+. /etc/bootmgr.conf
+read_state
+
+read -r cmdline_base < /proc/cmdline
+cmdline_base=$(printf '%s' "$cmdline_base" |
+    sed 's/ *bootmgr\.role=[^ ]*//g; s/^ //; s/  */ /g')
+
+if ! cp /sys/firmware/fdt /tmp/virt.dtb 2>/dev/null; then
+    echo "BOOTMGR_FATAL no_fdt"
+    poweroff -f
+    sleep 2
+    exit 1
+fi
+
+echo "BOOTMGR_START kernel=$(uname -r) state_source=$state_source $(state_line)"
+
+if [ "$mode" = safe ]; then
+    boot_stock safe_mode
+elif [ "$attempts" -ge "$limit" ]; then
+    mode=safe
+    if write_state; then
+        echo "BOOTMGR_STATE_SAVE $(state_line)"
+    else
+        echo "BOOTMGR_STATE_FAILED reason=safe_mode"
+    fi
+    echo "BOOTMGR_SAFE_MODE attempts=$attempts limit=$limit"
+    boot_stock safe_mode
+else
+    key=""
+    if [ "$trigger" = on ]; then
+        echo "BOOTMGR_TRIGGER_WAIT window=$window"
+        if read -r -t "$window" key; then
+            case "$key" in
+                e|E) key=e ;;
+                s|S) key=s ;;
+                *) key=other ;;
+            esac
+        else
+            key=timeout
+        fi
+        echo "BOOTMGR_TRIGGER key=$key"
+    fi
+    case "$trigger:$key" in
+        off:*) boot_stock trigger_off ;;
+        on:e) boot_target trigger_exp ;;
+        on:s) boot_stock trigger_stock ;;
+        on:timeout) boot_stock trigger_timeout ;;
+        on:*) boot_stock trigger_other ;;
+    esac
+fi
+
+exit 0

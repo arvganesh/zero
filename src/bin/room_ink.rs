@@ -2,7 +2,10 @@
 use inklab::{HEIGHT, Page, WIDTH};
 
 static ATLAS: &[u8] = include_bytes!(env!("INKLAB_ATLAS"));
-pub struct Ink<'a>(pub &'a mut Page);
+pub struct Ink<'a> {
+    pub frame: &'a mut Page,
+    mask: u8,
+}
 pub const BLACK: u8 = 17;
 pub const GRAY: u8 = 85;
 pub const PAPER: u8 = 255;
@@ -36,18 +39,105 @@ pub fn width(f: usize, t: &str) -> i32 {
     t.chars().map(|c| glyph(f, c)[0] as i32).sum()
 }
 
-impl Ink<'_> {
-    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u8) {
-        let a = x.max(0) as usize;
-        let b = (x + w).min(WIDTH as i32).max(0) as usize;
-        if a >= b {
-            return;
-        }
-        for j in y.max(0)..(y + h).min(HEIGHT as i32) {
-            let pos = j as usize * WIDTH;
-            self.0[pos + a..pos + b].fill(c);
+// Return a UTF-8 boundary as soon as the next glyph would overflow.
+pub fn fitting_prefix(f: usize, text: &str, mut room: i32) -> &str {
+    for (i, ch) in text.char_indices() {
+        room -= glyph(f, ch)[0] as i32;
+        if room < 0 {
+            return &text[..i];
         }
     }
+    text
+}
+
+fn blend(dst: &mut u8, c: u8, alpha: u8) {
+    let a = alpha as u16;
+    *dst = ((c as u16 * a + *dst as u16 * (15 - a) + 7) / 15) as u8;
+}
+
+// Glyph rows are consecutive nibbles, with no byte padding at odd widths.
+fn glyph_row(mut row: &mut [u8], data: &[u8], offset: usize, c: u8) {
+    let mut bytes = &data[offset / 2..];
+    if offset & 1 != 0 {
+        blend(&mut row[0], c, bytes[0] & 15);
+        row = &mut row[1..];
+        bytes = &bytes[1..];
+    }
+    let (pairs, tail) = row.as_chunks_mut::<2>();
+    let (alphas, rest) = bytes.split_at(pairs.len());
+    for (pair, &alpha) in pairs.iter_mut().zip(alphas) {
+        match alpha {
+            0 => {}
+            255 => *pair = [c; 2],
+            _ => {
+                blend(&mut pair[0], c, alpha >> 4);
+                blend(&mut pair[1], c, alpha & 15);
+            }
+        }
+    }
+    if let [last] = tail {
+        blend(last, c, rest[0] >> 4);
+    }
+}
+
+impl<'a> Ink<'a> {
+    pub fn new(frame: &'a mut Page) -> Self {
+        Self { frame, mask: 0 }
+    }
+
+    // Invert the palette once per primitive. The 15-step alpha blend rounds
+    // to nearest, so complementing both inputs complements its result exactly.
+    pub fn clear(&mut self, dark: bool) {
+        self.mask = if dark { 255 } else { 0 };
+        self.frame.fill(PAPER ^ self.mask);
+    }
+
+    // The left pixel occupies the high nibble. A thumbnail keeps just
+    // that pixel from each pair. The same mask complements both nibbles.
+    pub fn cover_row(&mut self, x: usize, y: usize, src: &[u8], thumbnail: bool) {
+        let start = y * WIDTH + x;
+        let width = if thumbnail { src.len() } else { 2 * src.len() };
+        let row = &mut self.frame[start..start + width];
+        if thumbnail {
+            for (pixel, &byte) in row.iter_mut().zip(src) {
+                *pixel = ((byte ^ self.mask) >> 4) * 17;
+            }
+        } else {
+            let (pairs, _) = row.as_chunks_mut::<2>();
+            for (pair, &byte) in pairs.iter_mut().zip(src) {
+                let b = byte ^ self.mask;
+                *pair = [(b >> 4) * 17, (b & 15) * 17];
+            }
+        }
+    }
+
+    // Return only nonempty spans. Both rectangles and text clip once per shape.
+    fn rows(&mut self, x: i32, y: i32, w: i32, h: i32) -> impl Iterator<Item = &mut [u8]> {
+        let left = x.max(0) as usize;
+        let right = (x + w).clamp(0, WIDTH as i32) as usize;
+        let top = y.max(0) as usize;
+        let bottom = (y + h).clamp(0, HEIGHT as i32) as usize;
+        let (rows, _) = self.frame.as_chunks_mut::<WIDTH>();
+        let visible = if left < right && top < bottom {
+            &mut rows[top..bottom]
+        } else {
+            &mut []
+        };
+        visible.iter_mut().map(move |row| &mut row[left..right])
+    }
+
+    // Keep one copy of the common rectangle path in the ARM32 image.
+    #[inline(never)]
+    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u8) {
+        let c = c ^ self.mask;
+        for row in self.rows(x, y, w, h) {
+            match row {
+                [pixel] => *pixel = c,
+                span => span.fill(c),
+            }
+        }
+    }
+
     pub fn dot(&mut self, x: i32, y: i32, r: i32, c: u8) {
         let mut u = r;
         for j in 0..=r {
@@ -73,28 +163,18 @@ impl Ink<'_> {
         self.dot(x + w - r, y + r, r, c);
     }
     pub fn text(&mut self, x: i32, y: i32, f: usize, s: &str, c: u8) -> i32 {
+        let c = c ^ self.mask;
         let mut pen = x;
         for ch in s.chars() {
             let g = glyph(f, ch);
             let left = pen + g[1] as i8 as i32;
             let top = y - g[2] as i8 as i32;
             let w = g[3] as usize;
-            for row in 0..g[4] as usize {
-                let v = top + row as i32;
-                if !(0..HEIGHT as i32).contains(&v) {
-                    continue;
-                }
-                for col in 0..w {
-                    let u = left + col as i32;
-                    if !(0..WIDTH as i32).contains(&u) {
-                        continue;
-                    }
-                    let i = row * w + col;
-                    let byte = g[5 + i / 2];
-                    let a = if i & 1 == 0 { byte >> 4 } else { byte & 15 } as u16;
-                    let target = &mut self.0[v as usize * WIDTH + u as usize];
-                    *target = ((c as u16 * a + *target as u16 * (15 - a) + 7) / 15) as u8;
-                }
+            // Skip the clipped prefix, keeping the original stride in nibbles.
+            let mut offset = (-top).max(0) as usize * w + (-left).max(0) as usize;
+            for row in self.rows(left, top, w as i32, g[4] as i32) {
+                glyph_row(row, &g[5..], offset, c);
+                offset += w;
             }
             pen += g[0] as i32;
         }
@@ -104,19 +184,14 @@ impl Ink<'_> {
         self.text(x - width(f, s) / 2, y, f, s, c);
     }
     pub fn fit(&mut self, x: i32, y: i32, f: usize, s: &str, limit: i32, c: u8) {
-        if width(f, s) <= limit {
+        let line = fitting_prefix(f, s, limit);
+        if line.len() == s.len() {
             self.text(x, y, f, s, c);
             return;
         }
-        let mut left = limit - width(f, "…");
-        for (i, ch) in s.char_indices() {
-            left -= glyph(f, ch)[0] as i32;
-            if left < 0 {
-                let end = self.text(x, y, f, s[..i].trim_end(), c);
-                self.text(end, y, f, "…", c);
-                return;
-            }
-        }
+        let prefix = fitting_prefix(f, line, limit - width(f, "…")).trim_end();
+        let end = self.text(x, y, f, prefix, c);
+        self.text(end, y, f, "…", c);
     }
     pub fn arrow(&mut self, x: i32, y: i32, d: i32, c: u8) {
         self.line(x - 17 * d, y, x + 17 * d, y, 2, c);
@@ -338,5 +413,81 @@ impl Ink<'_> {
             }
         }
         self.rect(0, 736, 1272, 2, BLACK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inverse_palette_preserves_blending() {
+        for fg in 0..=255 {
+            for bg in 0..=255 {
+                for alpha in 0..=15 {
+                    let (mut light, mut dark) = (bg, !bg);
+                    blend(&mut light, fg, alpha);
+                    blend(&mut dark, !fg, alpha);
+                    let coverage = u32::from(alpha);
+                    let sum = u32::from(fg) * coverage + u32::from(bg) * (15 - coverage);
+                    assert_eq!(u32::from(light), (sum + 7) / 15);
+                    assert_eq!(light, !dark);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn clipped_glyph_rows_match_individual_nibbles() {
+        // Vary the first packed byte, row parity, left clip and every width
+        // the atlas can encode. Guard both sides of the destination.
+        for seed in 0u8..=255 {
+            let data: [u8; 131] = core::array::from_fn(|i| seed.wrapping_add((19 * i) as u8));
+            for start in 0..8usize {
+                for len in 1..=255 {
+                    let fg = ((len + start) * 7) as u8;
+                    let mut row: [u8; 257] = core::array::from_fn(|i| (131 * i) as u8);
+                    let mut expected = row;
+                    for (pixel, i) in expected[1..=len].iter_mut().zip(start..) {
+                        let byte = data[i / 2];
+                        let alpha = if i % 2 == 0 { byte >> 4 } else { byte & 15 };
+                        blend(pixel, fg, alpha);
+                    }
+                    let src = &data[..(start + len).div_ceil(2)];
+                    glyph_row(&mut row[1..=len], src, start, fg);
+                    assert_eq!(row, expected, "seed={seed} start={start} len={len}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn covers_expand_left_pixel_first() {
+        let mut pixels = vec![0; WIDTH * HEIGHT];
+        let mut ink = Ink::new(pixels.as_mut_slice().try_into().unwrap());
+        let packed = [0x0f, 0x1e, 0x32, 0xec];
+        for dark in [false, true] {
+            ink.clear(dark);
+            ink.cover_row(2, 1, &packed, false);
+            ink.cover_row(2, 2, &packed, true);
+            let mask = if dark { 255 } else { 0 };
+            let full = [0, 255, 17, 238, 51, 34, 238, 204];
+            let small = [0, 17, 51, 238];
+            assert_eq!(ink.frame[WIDTH + 2..WIDTH + 10], full.map(|p| p ^ mask));
+            assert_eq!(
+                ink.frame[2 * WIDTH + 2..2 * WIDTH + 6],
+                small.map(|p| p ^ mask)
+            );
+        }
+    }
+
+    #[test]
+    fn fitting_stops_at_a_character_boundary() {
+        let title = "Été — 東京";
+        for (end, _) in title.char_indices() {
+            let prefix = &title[..end];
+            assert_eq!(fitting_prefix(HEAD, title, width(HEAD, prefix)), prefix);
+        }
+        assert_eq!(fitting_prefix(HEAD, title, width(HEAD, title)), title);
     }
 }

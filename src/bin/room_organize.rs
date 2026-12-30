@@ -286,7 +286,6 @@ impl Organizer {
     }
 
     pub fn draw(&self, ink: &mut Ink, shelf: &Shelf) {
-        ink.0.fill(PAPER);
         ink.arrow(89, 68, -1, BLACK);
         ink.text(
             144,

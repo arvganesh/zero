@@ -118,7 +118,7 @@ fn slider(ink: &mut Ink, y: i32, title: &str, level: u32, left: &str, right: &st
 }
 
 fn draw(ink: &mut Ink, light: Light, dark: bool) {
-    ink.0.fill(PAPER);
+    ink.clear(dark);
     ink.arrow(90, 68, -1, BLACK);
     ink.text(145, 80, BOLD, "Back", BLACK);
     power::gauge(ink, 1050, 68);
@@ -156,11 +156,6 @@ fn draw(ink: &mut Ink, light: Light, dark: bool) {
     );
     ink.pill(88, 1480, 1096, 116, BLACK);
     ink.center(636, 1552, BOLD, "Done", PAPER);
-    if dark {
-        for px in ink.0.iter_mut() {
-            *px = 255 - *px;
-        }
-    }
 }
 
 // The handle moves on release. Use a separate target for each step
@@ -201,7 +196,7 @@ pub(super) fn open(device: &mut Reader, dark: bool) -> bool {
     loop {
         if displayed != Some(light) {
             // SAFETY: the caller completed the previous panel transfer.
-            let mut ink = Ink(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+            let mut ink = Ink::new(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
             draw(&mut ink, light, dark);
             output(OFF | light.brightness | light.warmth << 8);
             device.accept(0);

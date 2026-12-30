@@ -1,5 +1,7 @@
 # The ARM32 Zero kernel
 
+See the [implementation plan and synthetic QEMU checks](kernel-iteration.md) to test the scheduler and reader without a private device tree.
+
 Run from the project directory with the [AO5 development machine](../qemu/README.md) and local device tree. The normal reader uses the same scheduler, memory maps and recovery policy as the diagnostic build. The diagnostic build adds deliberate faults and two test calls.
 
 ```sh

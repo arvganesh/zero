@@ -1,5 +1,6 @@
 //! Single-CPU ARM32 executive. Only boot and masked exception handlers
 //! access Kernel. All program counters outside those handlers run in USR.
+use super::irq32::{SECOND, TIMEOUT as TIMER};
 use super::{BLOCK, DEVICE_PAGE, FRAMES, Maps, RO, UART, USER_RW, XN, consume, epd, reader, touch};
 use super::{RAM_BASE, RAM_INDEX};
 use core::arch::asm;
@@ -28,11 +29,10 @@ const COUNT: usize = if cfg!(feature = "bellatrix-usb") {
 #[cfg(feature = "bellatrix-usb")]
 const USB: usize = 4;
 #[cfg(feature = "bellatrix-usb")]
-const USB_TICKS: u64 = 70 * super::irq32::SECOND as u64;
+const USB_TICKS: u64 = 70 * SECOND as u64;
 const STACKS: [usize; 5] = [2, 3, 12, 13, 14];
-const TIMER: u32 = 27;
-const QUANTUM: u64 = 26_000; // 2ms at 13 MHz
-const SERVICE_TICKS: u64 = 26_000_000; // 2 seconds at 13 MHz per service request
+const QUANTUM: u64 = SECOND as u64 / 500; // 2 ms
+const SERVICE_TICKS: u64 = 2 * SECOND as u64;
 const NEVER: u64 = u64::MAX;
 const DEPTH: usize = 4;
 const GIC: usize = 0x0c00_0000;
@@ -188,7 +188,7 @@ enum State {
     Reply,
     Result,
     Sleep,
-    Irq,
+    Irq(IrqGroup),
     #[cfg(feature = "bellatrix-usb")]
     Retired,
 }
@@ -198,11 +198,11 @@ struct Task {
     frame: Frame,
     table: u64,
     state: State,
+    age: u8,
     until: u64,
     generation: u32,
     outstanding: u32,
     remaining: u64,
-    age: u8,
 }
 const _: () =
     assert!(core::mem::offset_of!(Task, table) == 72 && core::mem::offset_of!(Frame, psr) == 64);
@@ -214,11 +214,11 @@ impl Task {
         }, // USR, asynchronous abort and FIQ masked
         table: 0,
         state: State::Receive,
+        age: 0,
         until: NEVER,
         generation: 0,
         outstanding: 0,
         remaining: 0,
-        age: 0,
     };
     fn reset(&mut self, id: usize) {
         let pc = match id {
@@ -276,6 +276,7 @@ struct Kernel {
     tasks: [Task; COUNT],
     running: usize,
     watchdog: u64,
+    timer_armed: bool,
     #[cfg(feature = "sim-toprgu")]
     inherited: super::inherited::Service,
     jobs: Channel,
@@ -288,6 +289,7 @@ static mut KERNEL: Kernel = Kernel {
     tasks: [Task::EMPTY; COUNT],
     running: 0,
     watchdog: NEVER,
+    timer_armed: false,
     #[cfg(feature = "sim-toprgu")]
     inherited: super::inherited::Service::AwaitHome,
     jobs: Channel {
@@ -324,32 +326,48 @@ pub(super) unsafe fn start() -> ! {
 // A level source is enabled only for the duration of its owner's wait.
 // Mask it before dropping GIC priority. The driver clears the peripheral
 // before SVC 10, and cannot arm a second wait until that acknowledgement.
-fn sources(id: usize, filter: u32) -> &'static [u32] {
-    match (id, filter) {
-        (PANEL, 204) => &[204],
-        (PANEL, 0) => &[215, 216],
-        (INPUT, 149) => &[149],
-        (INPUT, 56) => &[56], // UART only when touch is offline
-        (INPUT, 0) => &[56, 118],
-        #[cfg(all(feature = "amaro-book", not(feature = "ram-shelf")))]
-        (CARD, 0) => &[52],
-        _ => &[],
+// Save the validated lines in the wait state. A single line occupies both
+// slots, so it uses the same one-bank write as a pair of adjacent lines.
+#[derive(Clone, Copy, PartialEq)]
+struct IrqGroup(u16, u16);
+impl IrqGroup {
+    fn single(irq: u16) -> Self {
+        Self(irq, irq)
     }
-}
-fn mask(lines: &[u32], enable: bool) {
-    let base = GIC + if enable { 0x100 } else { 0x180 };
-    unsafe {
-        for &irq in lines {
-            ((base + 4 * (irq as usize / 32)) as *mut u32).write_volatile(1 << (irq % 32));
+
+    fn for_wait(id: usize, filter: u32) -> Option<Self> {
+        Some(match (id, filter) {
+            (PANEL, 204) => Self::single(204),
+            (PANEL, 0) => Self(215, 216),
+            (INPUT, 149) => Self::single(149),
+            (INPUT, 56) => Self::single(56), // UART only when touch is offline
+            (INPUT, 0) => Self(56, 118),
+            #[cfg(all(feature = "amaro-book", not(feature = "ram-shelf")))]
+            (CARD, 0) => Self::single(52),
+            _ => return None,
+        })
+    }
+
+    fn contains(self, line: u32) -> bool {
+        line == u32::from(self.0) || line == u32::from(self.1)
+    }
+
+    fn set_enabled(self, enable: bool) {
+        let base = GIC + if enable { 0x100 } else { 0x180 };
+        let reg = |irq: u16| (base + 4 * usize::from(irq / 32)) as *mut u32;
+        let bit = |irq: u16| 1u32 << (irq % 32);
+        let Self(a, b) = self;
+        // SAFETY: assigned SPIs only. GICD enable/disable registers are
+        // write-one, so lines in one bank can change in a single write.
+        unsafe {
+            if reg(a) == reg(b) {
+                reg(a).write_volatile(bit(a) | bit(b));
+            } else {
+                reg(a).write_volatile(bit(a));
+                reg(b).write_volatile(bit(b));
+            }
+            asm!("dsb sy", "isb", options(nostack));
         }
-        asm!("dsb sy", "isb", options(nostack));
-    }
-}
-fn timer(at: u64) {
-    unsafe {
-        // Absolute compare avoids drifting deadlines and signed TVAL overflow.
-        asm!("mcrr p15, 3, {lo}, {hi}, c14","mcr p15, 0, {ctl}, c14, c3, 1","isb",
-            lo=in(reg) at as u32,hi=in(reg) (at>>32) as u32,ctl=in(reg) u32::from(at!=NEVER),options(nostack));
     }
 }
 fn put(byte: u32) {
@@ -383,6 +401,31 @@ fn halt(task: usize, cause: u32, generation: u32) -> ! {
 }
 
 impl Kernel {
+    #[inline(never)]
+    fn set_timer(&mut self, at: u64) {
+        let enable = at != NEVER;
+        if !enable && !self.timer_armed {
+            return;
+        }
+        // SAFETY: the boot self-test leaves CNTV_CTL disabled. Only the
+        // masked scheduler writes this timer after entering user mode.
+        unsafe {
+            if enable {
+                // Absolute compare avoids drift and signed TVAL overflow.
+                asm!(
+                    "mcrr p15, 3, {lo}, {hi}, c14",
+                    lo = in(reg) at as u32, hi = in(reg) (at >> 32) as u32,
+                    options(nostack)
+                );
+            }
+            if enable != self.timer_armed {
+                asm!("mcr p15, 0, {}, c14, c3, 1", in(reg) u32::from(enable), options(nostack));
+            }
+            asm!("isb", options(nostack));
+        }
+        self.timer_armed = enable;
+    }
+
     fn feed(&mut self) {
         let c = &self.jobs;
         if c.done != c.posted && self.tasks[HASH].state == State::Receive {
@@ -532,12 +575,15 @@ impl Kernel {
             }
             #[cfg(feature = "bellatrix-usb")]
             (USB, 11) => self.finish_usb(a == 1),
-            (PANEL..=CARD, 9) if t.outstanding == 0 && !sources(id, b).is_empty() => {
-                t.state = State::Irq;
+            (PANEL..=CARD, 9) if t.outstanding == 0 => {
+                let Some(group) = IrqGroup::for_wait(id, b) else {
+                    return self.restart(5);
+                };
+                t.state = State::Irq(group);
                 if a != 0 {
                     t.until = inklab::counter() + a as u64;
                 }
-                mask(sources(id, b), true);
+                group.set_enabled(true);
             }
             (PANEL..=CARD, 10) if a != 0 && t.outstanding == a => t.outstanding = 0,
             (PANEL..=CARD, 11) if t.outstanding == 0 => self.reply(a),
@@ -581,7 +627,7 @@ impl Kernel {
             return;
         }
         if line == TIMER {
-            timer(NEVER);
+            self.set_timer(NEVER);
             #[cfg(feature = "kernel-check")]
             if self.tasks[self.running].state == State::Ready
                 && self.tasks[HASH].state == State::Ready
@@ -590,10 +636,12 @@ impl Kernel {
                 self.preemptions += 1;
             }
         } else {
-            for (id, t) in self.tasks.iter_mut().enumerate() {
-                let group = sources(id, t.frame.r[1]);
-                if t.state == State::Irq && group.contains(&line) {
-                    mask(group, false);
+            // Only drivers can wait for an IRQ. Skip unrelated saved frames.
+            for t in &mut self.tasks[PANEL..] {
+                if let State::Irq(group) = t.state
+                    && group.contains(line)
+                {
+                    group.set_enabled(false);
                     t.outstanding = line;
                     t.until = NEVER;
                     t.frame.r[0] = line;
@@ -619,8 +667,8 @@ impl Kernel {
                     continue;
                 }
                 if now >= t.until {
-                    if t.state == State::Irq {
-                        mask(sources(id, t.frame.r[1]), false);
+                    if let State::Irq(group) = t.state {
+                        group.set_enabled(false);
                         t.frame.r[0] = TIMER;
                     }
                     t.state = State::Ready;
@@ -650,14 +698,14 @@ impl Kernel {
                 } else {
                     now.saturating_add(self.tasks[id].remaining)
                 };
-                timer(next.min(self.watchdog));
+                self.set_timer(next.min(self.watchdog));
                 self.running = id;
                 self.tasks[id].age = 0;
                 return &self.tasks[id];
             }
             // IRQs remain masked in CPSR, so no lost wake between checking
             // readiness and WFI. An enabled pending GIC line wakes the CPU.
-            timer(next);
+            self.set_timer(next);
             unsafe { asm!("dsb sy", "wfi", options(nostack)) }
             self.interrupt();
         }

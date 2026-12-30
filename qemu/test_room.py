@@ -13,9 +13,26 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import amaro
+from qemu.test_native_faults import reader_dtb
 
 
 class ReadingRoom(unittest.TestCase):
+    def test_ink_pixels(self):
+        # The freestanding micro binary has no host test target. Compile the
+        # drawing module alone with the real page geometry and font atlas.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            atlas, _ = amaro.room.fonts(root)
+            env = dict(os.environ, CARGO_TARGET_DIR=tmp, INKLAB_ATLAS=str(atlas))
+            subprocess.run(["cargo", "build", "--locked", "-p", "inklab", "--lib",
+                            "--features", "amaro"], env=env, check=True)
+            exe = root / "ink-tests"
+            subprocess.run(["rustc", "--edition=2024", "--test", "-O", "-Dwarnings",
+                            "src/bin/room_ink.rs", "-L", f"dependency={root}/debug/deps",
+                            "--extern", f"inklab={root}/debug/libinklab.rlib", "-o", exe],
+                           env=env, check=True)
+            subprocess.run([exe], check=True)
+
     def test_navigation(self):
         self.launch(False)
 
@@ -96,7 +113,7 @@ class ReadingRoom(unittest.TestCase):
             notes.write_text(json.dumps({"title": "The Crossing", "entries": [
                 {"text": "A little farther on, the track divided.", "note": "The path to the lighthouse."}]}))
             books = amaro.DEMO_SHELF * (2 if many else 1)
-            args = amaro.reading_room(folder, amaro.LIVE_DTB, books, notes, ko)
+            args = amaro.reading_room(folder, reader_dtb(folder), books, notes, ko)
             uart, guest = socket.socketpair()
             uart.settimeout(32)
             with uart, guest:
@@ -143,14 +160,19 @@ class ReadingRoom(unittest.TestCase):
                 qmp("input-send-event", events=coords + [
                     {"type": "btn", "data": {"button": "left", "down": down}}])
 
-        def chapter_caption(x, y, width):
-            # Read scanout in a region occupied only by the Lua caption.
-            # A missing module or a VM error leaves this area uniformly blank.
+        def scanout():
             with tempfile.TemporaryDirectory(dir=dest) as tmp:
-                path = Path(tmp) / "caption.ppm"
+                path = Path(tmp) / "frame.ppm"
                 qmp("screendump", filename=str(path), format="ppm")
                 fmt, size, depth, rgb = path.read_bytes().split(b"\n", 3)
             self.assertEqual((fmt, size, depth), (b"P6", b"1272 1696", b"255"))
+            self.assertEqual(len(rgb), 1272 * 1696 * 3)
+            return rgb
+
+        def chapter_caption(x, y, width):
+            # Read scanout in a region occupied only by the Lua caption.
+            # A missing module or a VM error leaves this area uniformly blank.
+            rgb = scanout()
             crop = b"".join(rgb[3*(r*1272+x):3*(r*1272+x+width)] for r in range(y, y+35))
             self.assertGreater(max(crop) - min(crop), 100, "missing chapter caption")
             return crop
@@ -429,8 +451,23 @@ class ReadingRoom(unittest.TestCase):
         tap(426, 790)
         self.assertIn("marks=0 clips=0 book=2", wait_for("ROOM Home page=1"))
         shot("other-home")
+        # Check full-size jackets on Home and half-size thumbnails in Library.
+        # Compare every channel of the actual scanout, independent of local fonts.
+        invert = bytes(range(255, -1, -1))
+        expected = scanout().translate(invert)
+        uart.sendall(b"d")
+        self.assertIn("dark=true", wait_for("ROOM Home page=1"))
+        self.assertTrue(scanout() == expected, "dark Home changed cover or UI pixels")
+        uart.sendall(b"l")
+        wait_for("ROOM Library books=3 first=1 active=2")
+        expected = scanout().translate(invert)
+        uart.sendall(b"h")
+        self.assertIn("dark=true", wait_for("ROOM Home page=1"))
+        uart.sendall(b"d")
+        self.assertIn("dark=false", wait_for("ROOM Home page=1"))
         tap(914, 68)
         wait_for("ROOM Library books=3 first=1 active=2")
+        self.assertTrue(scanout() == expected, "dark Library changed thumbnail or UI pixels")
         tap(404, 790)
         see("Home", 3, "reopened", "marks=1")
         tap(1031, 1094)
@@ -452,8 +489,10 @@ class ReadingRoom(unittest.TestCase):
         see("Contents", 3, "contents")
         tap(427, 392)
         see("Read", 1, "first")
+        expected = scanout().translate(invert)
         uart.sendall(b"d")
         see("Read", 1, "dark", "dark=true")
+        self.assertTrue(scanout() == expected, "dark reading changed page pixels")
         uart.sendall(b"q")
         self.assertEqual(console.readline().strip(), b"DONE micro")
         self.assertEqual(vm.wait(timeout=5), 0)

@@ -218,8 +218,11 @@ pub(super) fn cover(ink: &mut Ink, book: &Book, x: i32, y: i32, step: usize) {
     if book.pages <= STRIPS {
         return;
     }
-    let w = (288 / step) as i32;
-    let h = (384 / step) as i32;
+    const ROW_BYTES: usize = 144;
+    const STRIP_ROWS: usize = 48;
+    debug_assert!(matches!(step, 1 | 2));
+    let w = (2 * ROW_BYTES / step) as i32;
+    let h = (STRIPS as usize * STRIP_ROWS / step) as i32;
     ink.rect(x + 5, y + 6, w, h, 210);
     ink.rect(x - 1, y - 1, w + 2, h + 2, BLACK);
     let mut data = [0; 8192];
@@ -230,18 +233,10 @@ pub(super) fn cover(ink: &mut Ink, book: &Book, x: i32, y: i32, step: usize) {
         {
             return;
         }
-        for j in (0..48).step_by(step) {
-            let dst = (y as usize + (strip as usize * 48 + j) / step) * 1272 + x as usize;
-            let row = &mut ink.0[dst..dst + w as usize];
-            for (i, px) in row.iter_mut().enumerate() {
-                let src = j * 288 + i * step;
-                let b = data[src / 2];
-                *px = if src.is_multiple_of(2) {
-                    b >> 4
-                } else {
-                    b & 15
-                } * 17;
-            }
+        let (rows, _) = data[..STRIP_ROWS * ROW_BYTES].as_chunks::<ROW_BYTES>();
+        let top = y as usize + strip as usize * (STRIP_ROWS / step);
+        for (j, row) in rows.iter().step_by(step).enumerate() {
+            ink.cover_row(x as usize, top + j, row, step == 2);
         }
     }
     ink.rect(x + 3, y, 2, h, 51);
@@ -295,7 +290,6 @@ impl View {
     }
 
     fn header(self, ink: &mut Ink, count: usize, start: usize, org: &Organizer) {
-        ink.0.fill(PAPER);
         ink.arrow(89, 68, -1, BLACK);
         ink.text(144, 80, BOLD, "Home", BLACK);
         org.search_button(ink);
@@ -373,7 +367,8 @@ fn browse(
     loop {
         let n = view.visible(shelf, states, org, &mut ids);
         // SAFETY: display slot is free after complete and belongs to this task.
-        let mut ink = Ink(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+        let mut ink = Ink::new(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+        ink.clear(states[active].dark);
         start = start.min(n.saturating_sub(1) / ROWS_PER_PAGE * ROWS_PER_PAGE);
         if org.panel != Panel::Books {
             org.draw(&mut ink, shelf);
@@ -434,11 +429,6 @@ fn browse(
             org.tabs(&mut ink);
         }
         light::apply(states[active].dark);
-        if states[active].dark {
-            for p in ink.0.iter_mut() {
-                *p = 255 - *p;
-            }
-        }
         device.accept(0);
         while device.busy() {}
         device.complete();
@@ -596,8 +586,8 @@ pub(super) fn retry(device: &mut Reader, fault: Fault) -> bool {
     };
     // SAFETY: the previous display submission has completed. Failed
     // renders never submit a frame or emit a position checkpoint.
-    let mut ink = Ink(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
-    ink.0.fill(PAPER);
+    let mut ink = Ink::new(unsafe { (&mut (&mut *FRAMES)[..SIZE]).try_into().unwrap() });
+    ink.clear(false);
     ink.book(636, 636, 65, BLACK);
     ink.center(636, 794, HEAD, title, BLACK);
     ink.center(

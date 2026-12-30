@@ -1,5 +1,6 @@
 """Headless native ARM32 tests with a synthetic tree and no card or private files."""
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -62,6 +63,27 @@ class RamGuest(unittest.TestCase):
         self.assertIn(b"ROOM Home page=1 ", log)
         self.assertIn(b"ROOM Read page=1 ", log)
         self.assertTrue(log.endswith(b"DONE micro\n"), log)
+
+    def test_scheduler_interrupt_transitions(self):
+        # Observe real timer and GIC writes without instrumenting dispatch.
+        trace = self.root / "interrupts"
+        self.args = self.args + ["-trace", "enable=gicv3_dist_write",
+                                 "-trace", "enable=arm_gt_*,file=" + str(trace).replace(",", ",,")]
+        log = self.guest(ram_shelf.pack(records()))
+        self.assertIn(b"ROOM Read page=1 ", log)
+        writes = trace.read_bytes()
+        # The boot self-test enables then disables CNTV_CTL. Subsequent
+        # preemptions and waits should only change control on transitions.
+        controls = re.findall(rb"gt_ctl_write: timer 1 value 0x([0-9a-f]+)", writes)
+        self.assertGreater(len(controls), 2)
+        self.assertEqual(controls, [b"1", b"0"] * (len(controls) // 2))
+        # NEVER is an internal sentinel, not a deadline to program.
+        self.assertIn(b"gt_cval_write: timer 1 value ", writes)
+        self.assertNotIn(b"gt_cval_write: timer 1 value 0xffffffffffffffff", writes)
+        # Frame and LUT release (215, 216) share distributor bank 6.
+        # They must be armed and disarmed together in one write each.
+        for offset in (b"118", b"198"):
+            self.assertIn(b"offset 0x" + offset + b" data 0x1800000 ", writes)
 
     def test_largest_shelf(self):
         data = records()
