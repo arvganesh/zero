@@ -57,19 +57,13 @@ There were a lot of things that my agent and I did to try to reduce the risk of 
 
 ## What was flashed
 
-The only thing I wrote to the device was the kernel partition, `/dev/mmcblk0p1` (13,631,488 bytes, 26,624 sectors), from the running rooted OS. Nothing else was touched: no bootloader, no eMMC boot area, no root filesystem, no other partition.
+The only thing I wrote to the device was the kernel partition, `/dev/mmcblk0p1`.
 
-It contained a rebuilt `5.15.41-lab126` kernel with `CONFIG_KEXEC=y` (`b91b014d…`), a custom initramfs boot manager `manager.cpio.xz` (`8965a7c7…`), packed into a FIT image `bootmgr.itb` (`5faf7cde…`). The full `p1-bootmgr.img` I wrote was `a4524231…`.
+It contained a Linux `5.15.41-lab126` kernel with `CONFIG_KEXEC=y` with a custom `init` script.
 
 ## How it was flashed
 
-I pushed a small kit to the Kindle over USB MTP and ran a launcher as root using Véra. The script wrote p1 with `dd` / `p1-helper`, ran `fsync`, and then read the partition back to check the SHA-256 matched. I pulled the result files back over MTP.
-
-The date was 2026-12-29 (CST):
-- 17:57 wrote the wrapper image to p1, readback matched
-- 17:58 restore check put the stock image back (that worked)
-- 21:09 final write went through
-- around 21:15 I restarted the Kindle by hand
+I wrote a script that directly writes the kernel partition mentioned above. The script wrote p1 with `dd` / `p1-helper`, ran `fsync`, and then read the partition back to check the SHA-256 matched.
 
 ## What was modified
 
@@ -192,26 +186,35 @@ No UART or serial logs either, I didn't have an adapter hooked up.
 
 The changes I tried ultimately bricked the device.
 
-I am not totally certain what actually happened, but I've got a few different theories:
+I am not totally certain what actually happened, but my running theory is that the custom kernel bricked the device. The custom kernel I flashed was never tested on HW. There is likely a bug / incompatibility there. See the section below to understand why I think secure boot did not brick the device.
 
-My first guess is it never got to start userspace at all, so the boot manager may never have run and I don't even know if the rebuilt kernel started. The rebuilt kernel was never tested on hardware, only the initramfs-only wrapper with the stock kernel. There could easily be a bug or incompatibility in the kernel or the manager that stops it before kexec happens.
+The biggest risk I took here was flashing a kernel that has never been run on device before, built with a different toolchain than the stock Amazon one. To get the dual boot mechanism working, I needed a kernel with `kexec` enabled, so I re-built a kernel myself. This kernel was quite different than the stock kernel:
 
-A few others in the Kindle Modding Discord have mentioned secure boot / dm-verity, but here's why I don't think those apply here.
+- The source wasn't available for the kernel I was building, so I built the from the closest GPL release (5.20.3.0.1, build 4996000002). 
+- The new kernel was compiled with a few different flags: `CONFIG_KEXEC=y` (plus its auto-selected `ATAGS_PROC`, `CRASH_CORE`, `KEXEC_CORE`). 
+- Compiled on a different toolchain (in short, different compilers emit different source code which can make the same kernel source + config have different binaries)
+- The custom kernel never ran on hardware either, so it's possible that some driver, memory, or power config wasn't set correctly either (or something else I have no idea here).
 
-IIUC, the boot is verified via a chain of trust, where a trusted entity verifies the next entity, and then passes control to that entity.
-
-For the Kindle, and most other devices, the chain of trust looks like this:
-
-```
-HW Trust Anchor -> Bootloader -> Kernel -> dm-verity + other procedures
-```
-
-The biggest risk I took here was flashing a kernel that had never been run on device before, built with a different toolchain than the stock Amazon one. To get the dual-boot mechanism working, I needed a kernel with `kexec` enabled, so I rebuilt a kernel myself. This kernel was quite different from the stock kernel:
-
-It has the same version string (`5.15.41-lab126`) but was built from the released 5.15 source rather than Amazon's exact build. I turned on `CONFIG_KEXEC=y` (which also enables `ATAGS_PROC`, `CRASH_CORE` and `KEXEC_CORE`) and switched the compression from LZO to XZ. It was compiled on a different toolchain, and different compilers can produce different binaries from the same source and config. It also never ran on hardware, so maybe some driver, memory or power config was off.
-
-Additionally, since the source of my kernel was available, I had to rely on some reverse engineering which is ultimately imperfect.
+Additionally, since the source of my kernel was unavailable, I had to rely on some reverse engineering to replicate it which is ultimately imperfect.
 
 I also had my agent do as much micro-optimization here as possible (most of which I don't quite understand), with the goal of making the modified kernel as similar to the stock version within reason.
 
-Instead, I'd start by booting into the next newest version of the stock kernel (5.20.3.0.1) that is known to work on the exact device I have. In general, changing as few controllable variables in between steps is smart here since there are already many unknowns and the consequence of failure is high.
+Instead, I'd start by booting into the next newest version of the stock kernel (5.20.3.0.1) that is known to work on the exact device I have (not a recompiled version with different flags). In general, changing as few controllable variables in between steps is smart here since there are already many unknowns and the consequence of failure is high (lol).
+
+
+### Why I think it's not secure boot
+
+A few others in the Kindle Modding discord have mentioned secure boot / dm-verity, but here's why I don't think those apply here.
+
+IIUC, the boot is verified via a chain of trust, where a trusted entity verifies the next entity, and then passes control to that entity.
+
+For the Kindle, and most other devices, the chain of trust in the boot sequence looks like this:
+
+```
+HW Trust Anchor -> Bootloader -> Kernel -> Userspace
+```
+
+Experiment #1 (where I updated `initramfs`) showed that the bootloader would boot a modified FIT image. This proves we were able to bypass bootloader verification. It's pretty likely that any secure boot mode (such as UEFI boot) would've caught this change. I'm pretty confident that the only authentication and verification of the boot image happens in the boot loader, which we were able to bypass using the CVE described above.
+
+`dm-verity` is outside of the boot sequence. `dm-verity` is a Linux kernel feature that verifes the integrity of the blocks on a block device. It's enabled after the kernel boots, and wasn't enabled on the partition that contains the kernel (meaning we could modify the blocks directly). On the PW7, it's only enabled on the "rootfs" partition which remained unmodified.
+
