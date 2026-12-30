@@ -163,8 +163,8 @@ The modified image changes the `hashed-nodes` list while keeping the resulting h
         │              hashes /images/orig    selects which
         │              (the signed part)      image to boot
         │                                         │
-        ├── orig/kernel   (original)              │
-        ├── orig/ramdisk  (original)              │
+        ├── orig/kernel                           │
+        ├── orig/ramdisk                          │
         │                                         │
         └── kernel        (rebuilt) ◄─────────────┤
             ramdisk       (custom)  ◄─────────────┘
